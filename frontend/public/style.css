@@ -1,8 +1,10 @@
 /* Importando a fonte padrão */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap');
 
-body {
+html, body {
     font-family: 'Inter', sans-serif;
+    overflow-x: hidden;
+    max-width: 100%;
 }
 
 .fade-in {
@@ -18,4 +20,10 @@ body {
         opacity: 1; 
         transform: translateY(0); 
     }
+}
+
+/* Garante rolagem fluida em containers internos e modais sob zoom 125%/150% e mobile */
+.estocai-scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
 }

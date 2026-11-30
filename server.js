@@ -19,6 +19,7 @@ const usuariosRoutes = require('./backend/src/routes/usuariosRoutes');
 const configuracoesRoutes = require('./backend/src/routes/configuracoesRoutes');
 const expedientesRoutes = require('./backend/src/routes/expedientesRoutes');
 const estoqueDiaRoutes = require('./backend/src/routes/estoqueDiaRoutes');
+const reservasRoutes = require('./backend/src/routes/reservasRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -45,6 +46,7 @@ app.use('/api/estoque-dia', estoqueDiaRoutes);
 app.use('/api/clientes', clientesRoutes);
 app.use('/api/fidelidade', clientesRoutes);
 app.use('/api/pedidos', pedidosRoutes);
+app.use('/api/reservas', reservasRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/configuracoes', configuracoesRoutes);
 app.use('/api/expediente', expedientesRoutes);

@@ -1,8 +1,4 @@
-/**
- * firebase.js — Inicialização exclusiva do Firebase Auth no cliente.
- * NENHUM acesso ao Firestore (firebase/firestore) é feito no Front-end.
- * Toda leitura/escrita de dados passa 100% pela API REST do Back-end Express (/api/...).
- */
+
 import { initializeApp, getApps } from "firebase/app";
 import { getAuth } from "firebase/auth";
 

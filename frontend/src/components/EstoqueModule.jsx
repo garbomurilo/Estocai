@@ -109,8 +109,8 @@ export default function EstoqueModule({ usuario }) {
             )}
 
             {modalAberto && (
-                <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center px-4">
-                    <div className="bg-white rounded-[32px] p-8 w-full max-w-md shadow-2xl border border-gray-100">
+                <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+                    <div className="bg-white rounded-[28px] sm:rounded-[32px] p-6 sm:p-8 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl border border-gray-100">
                         <h3 className="text-2xl font-black text-orange-900 tracking-tight mb-6">
                             {destinoEstoque === "GERAL"
                                 ? "Novo Insumo / Entrada de Lote"

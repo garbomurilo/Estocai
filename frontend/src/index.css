@@ -4,8 +4,10 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
+html, body {
     font-family: 'Inter', sans-serif;
+    overflow-x: hidden;
+    max-width: 100%;
 }
 
 .fade-in {
@@ -21,5 +23,10 @@ body {
         opacity: 1;
         transform: translateY(0);
     }
+}
+
+.estocai-scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
 }
 

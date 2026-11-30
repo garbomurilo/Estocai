@@ -14,6 +14,51 @@ router.use(authMiddleware);
 // RBAC: Apenas ADMIN e CAIXA operam Vendas/PDV (ESTOQUISTA/repositor possui bloqueio total)
 router.use(requireRole('ADMIN', 'CAIXA'));
 
+const MSG_EXPEDIENTE_FECHADO = 'Expediente fechado. Abra o expediente para registrar vendas ou reservas.';
+
+function timestampParaISO(valor) {
+    if (valor === null || valor === undefined || valor === '') return null;
+    if (valor instanceof Date || Object.prototype.toString.call(valor) === '[object Date]') {
+        return Number.isNaN(valor.getTime()) ? null : valor.toISOString();
+    }
+    if (typeof valor === 'number') {
+        const d = new Date(valor);
+        return Number.isNaN(d.getTime()) ? null : d.toISOString();
+    }
+    if (typeof valor === 'string') {
+        const d = new Date(valor.trim());
+        return Number.isNaN(d.getTime()) ? null : d.toISOString();
+    }
+    if (typeof valor === 'object') {
+        if (typeof valor.toDate === 'function') {
+            const d = valor.toDate();
+            return (d instanceof Date && !Number.isNaN(d.getTime())) ? d.toISOString() : null;
+        }
+        const secs = typeof valor._seconds === 'number'
+            ? valor._seconds
+            : (typeof valor.seconds === 'number' ? valor.seconds : null);
+        if (secs !== null) {
+            const nanos = typeof valor._nanoseconds === 'number'
+                ? valor._nanoseconds
+                : (typeof valor.nanoseconds === 'number' ? valor.nanoseconds : 0);
+            const d = new Date(secs * 1000 + Math.floor(nanos / 1e6));
+            return Number.isNaN(d.getTime()) ? null : d.toISOString();
+        }
+    }
+    return null;
+}
+
+async function possuiExpedienteAberto(tenantId) {
+    const expSnap = await db
+        .collection('tenants')
+        .doc(String(tenantId))
+        .collection('expedientes')
+        .where('status', 'in', ['aberto', 'ABERTO'])
+        .limit(1)
+        .get();
+    return !expSnap.empty;
+}
+
 /**
  * GET /api/pedidos
  * Lista os pedidos de /tenants/${req.tenantId}/pedidos
@@ -28,7 +73,12 @@ router.get('/', async (req, res) => {
 
         const pedidos = [];
         snapshot.forEach(doc => {
-            pedidos.push({ id: doc.id, ...doc.data() });
+            const data = doc.data() || {};
+            pedidos.push({
+                id: doc.id,
+                ...data,
+                data_hora: timestampParaISO(data.data_hora) || data.data_hora || null
+            });
         });
         return res.json(pedidos);
     } catch (error) {
@@ -40,6 +90,7 @@ router.get('/', async (req, res) => {
 /**
  * POST /api/pedidos
  * Passo 3: Transação do PDV (CRÍTICO) usando db.runTransaction() (ACID):
+ * 0. Validação de Expediente: Bloqueia vendas quando não há expediente aberto no tenant.
  * 1. Baixa de Estoque: Ler o estoque (double) dos itens do pedido em /tenants/${req.tenantId}/produtos/{id}. Se houver saldo, subtrair a quantidade vendida.
  * 2. Fidelidade Variável: Ler o documento do Tenant (/tenants/${req.tenantId}). Verificar o config_fidelidade. Se a regra estiver ativa, se o valor_total do pedido >= valor_minimo_ponto e houver um id_cliente, acrescente +1 (int64) na quantidade_compras_validas do cliente. Atualize elegivel_premio para true se a soma atingir a meta_compras_premio.
  * 3. Registro: Salve o pedido em /tenants/${req.tenantId}/pedidos/{id}.
@@ -60,6 +111,13 @@ router.post('/', async (req, res) => {
     const status_pagamento = String(req.body.pagamento?.status || 'PAGO');
 
     try {
+        // Validação obrigatória de expediente aberto antes de qualquer alteração no banco
+        const expedienteAberto = await possuiExpedienteAberto(tenantId);
+        if (!expedienteAberto) {
+            return res.status(400).json({ error: MSG_EXPEDIENTE_FECHADO });
+        }
+
+        const agoraISO = new Date().toISOString();
         const resultado = await db.runTransaction(async (transaction) => {
             const tenantRef = db.collection('tenants').doc(tenantId);
             const produtosCollectionRef = tenantRef.collection('produtos');
@@ -70,13 +128,33 @@ router.post('/', async (req, res) => {
             // FASE DE LEITURA DA TRANSAÇÃO (Todas as leituras antes das escritas)
             // =========================================================================
 
-            const leiturasProdutos = [];
+            // Consolida quantidades caso o mesmo id_produto apareça mais de uma vez no payload
+            const itensAgrupadosMap = new Map();
             for (const item of itensReq) {
-                const idProduto = String(item.id_produto || item.id || '');
+                const idProduto = String(item.id_produto || item.id || '').trim();
                 if (!idProduto) {
                     throw new Error('Item do pedido sem id_produto.');
                 }
-                const prodRef = produtosCollectionRef.doc(idProduto);
+                const qtd = parseFloat(item.quantidade || 0.0);
+                if (Number.isNaN(qtd) || qtd <= 0) {
+                    throw new Error(`Quantidade inválida para o produto "${item.nome_produto || idProduto}".`);
+                }
+                if (itensAgrupadosMap.has(idProduto)) {
+                    const existente = itensAgrupadosMap.get(idProduto);
+                    existente.quantidade = Number((existente.quantidade + qtd).toFixed(4));
+                } else {
+                    itensAgrupadosMap.set(idProduto, {
+                        ...item,
+                        id_produto: idProduto,
+                        quantidade: Number(qtd.toFixed(4))
+                    });
+                }
+            }
+            const itensConsolidados = Array.from(itensAgrupadosMap.values());
+
+            const leiturasProdutos = [];
+            for (const item of itensConsolidados) {
+                const prodRef = produtosCollectionRef.doc(item.id_produto);
                 const prodSnap = await transaction.get(prodRef);
                 leiturasProdutos.push({ item, prodRef, prodSnap });
             }
@@ -91,7 +169,7 @@ router.post('/', async (req, res) => {
             }
 
             // =========================================================================
-            // PASSO 3.1: Baixa de Estoque
+            // PASSO 3.1: Baixa de Estoque (respeitando estoqueReservado em standby)
             // =========================================================================
             const itensFormatados = [];
             let somaSubtotais = 0.0;
@@ -103,6 +181,8 @@ router.post('/', async (req, res) => {
 
                 const prodData = prodSnap.data();
                 const estoqueAtual = parseFloat(prodData.estoque || 0.0);
+                const estoqueReservado = Math.max(0, parseFloat(prodData.estoqueReservado || 0.0));
+                const estoqueDisponivel = Number((estoqueAtual - estoqueReservado).toFixed(4));
                 const quantidadeVendida = parseFloat(item.quantidade || 0.0);
                 const precoUnitario = parseFloat(
                     item.preco_unitario !== undefined ? item.preco_unitario : prodData.preco
@@ -112,9 +192,12 @@ router.post('/', async (req, res) => {
                     throw new Error(`Quantidade inválida para o produto "${prodData.nome}".`);
                 }
 
-                if (estoqueAtual < quantidadeVendida) {
+                if (estoqueDisponivel < quantidadeVendida) {
                     throw new Error(
-                        `Estoque insuficiente para "${prodData.nome}". Disponível: ${estoqueAtual}, Solicitado: ${quantidadeVendida}.`
+                        `Estoque disponível insuficiente para "${prodData.nome}". ` +
+                        `Disponível: ${Math.max(0, estoqueDisponivel)}` +
+                        `${estoqueReservado > 0 ? ` (Físico: ${estoqueAtual}, Em standby: ${estoqueReservado})` : ''}, ` +
+                        `Solicitado: ${quantidadeVendida}.`
                     );
                 }
 
@@ -202,6 +285,7 @@ router.post('/', async (req, res) => {
             return {
                 id: novoPedidoRef.id,
                 ...pedidoDoc,
+                data_hora: agoraISO,
                 fidelidade_resultado: infoFidelidade
             };
         });

@@ -9,11 +9,11 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans antialiased hidden-scrollbar">
+<body class="bg-gray-50 text-gray-800 font-sans antialiased overflow-x-hidden">
 
     <!-- TELA DE LOGIN -->
-    <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 to-orange-100 fade-in p-4">
-        <div class="bg-white p-8 md:p-10 rounded-[32px] shadow-xl w-full max-w-md text-center border border-orange-100">
+    <div id="login-screen" class="min-h-[100dvh] flex items-center justify-center bg-gradient-to-br from-orange-50 to-orange-100 fade-in p-4 overflow-y-auto">
+        <div class="bg-white p-6 sm:p-8 md:p-10 rounded-[28px] sm:rounded-[32px] shadow-xl w-full max-w-md text-center border border-orange-100 my-auto">
             <div class="w-20 h-20 bg-orange-100 rounded-2xl flex items-center justify-center mx-auto mb-6 text-orange-600 shadow-sm">
                 <i data-lucide="package-search" class="w-10 h-10"></i>
             </div>
@@ -98,43 +98,71 @@
     </div>
 
     <!-- TELA PRINCIPAL (DASHBOARD) -->
-    <div id="dashboard-screen" class="hidden h-screen flex flex-col md:flex-row fade-in overflow-hidden">
-        
-        <!-- MENU LATERAL -->
-        <aside class="w-full md:w-72 bg-white border-r border-gray-100 flex flex-col shadow-sm z-10 h-full">
-            <div class="p-8 flex items-center gap-3">
-                <div class="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600">
-                    <i data-lucide="package-search" class="w-6 h-6"></i>
+    <div id="dashboard-screen" class="hidden min-h-[100dvh] md:h-[100dvh] flex flex-col md:flex-row fade-in md:overflow-hidden overflow-x-hidden">
+
+        <!-- BARRA SUPERIOR MOBILE (EXIBIDA APENAS EM TELAS PEQUENAS; DESKTOP PERMANECE IDÊNTICO) -->
+        <header class="md:hidden bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-sm shrink-0">
+            <div class="flex items-center gap-2.5">
+                <button type="button" id="btn-mobile-menu" class="p-2 rounded-xl text-gray-600 hover:bg-orange-50 hover:text-orange-600 transition-colors" aria-label="Abrir menu">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
+                </button>
+                <div class="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center text-orange-600">
+                    <i data-lucide="package-search" class="w-5 h-5"></i>
                 </div>
-                <h1 class="text-2xl font-black text-gray-800 tracking-tight">Estocaí</h1>
+                <span class="text-lg font-black text-gray-800 tracking-tight">Estocaí</span>
+            </div>
+            <span id="mobile-header-view-title" class="text-xs font-bold text-orange-700 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-100 truncate max-w-[140px]">Painel</span>
+        </header>
+
+        <!-- BACKDROP DO MENU GAVETA MOBILE -->
+        <div id="mobile-sidebar-backdrop" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-30 md:hidden"></div>
+        
+        <!-- MENU LATERAL (FIXO NO DESKTOP, GAVETA DESLIZANTE NO MOBILE) -->
+        <aside id="app-sidebar" class="fixed inset-y-0 left-0 w-72 max-w-[85vw] -translate-x-full transition-transform duration-200 ease-out z-40 h-[100dvh] md:static md:translate-x-0 md:w-64 lg:w-72 md:h-full bg-white border-r border-gray-100 flex flex-col shadow-xl md:shadow-sm shrink-0">
+            <div class="p-5 lg:p-7 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600 shrink-0">
+                        <i data-lucide="package-search" class="w-6 h-6"></i>
+                    </div>
+                    <h1 class="text-2xl font-black text-gray-800 tracking-tight">Estocaí</h1>
+                </div>
+                <button type="button" id="btn-close-mobile-menu" class="md:hidden p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors" aria-label="Fechar menu">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
             </div>
             
-            <nav class="flex-1 px-6 space-y-2 overflow-y-auto">
-                <button id="nav-btn-vendas" data-target="vendas" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all bg-orange-50 text-orange-600">
-                    <i data-lucide="shopping-cart" class="w-5 h-5"></i> Vendas (PDV)
+            <nav class="flex-1 min-h-0 px-4 lg:px-6 space-y-1.5 overflow-y-auto estocai-scroll pb-2">
+                <button id="nav-btn-vendas" data-target="vendas" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 lg:py-3 rounded-xl font-bold transition-all bg-orange-50 text-orange-600 text-sm lg:text-base">
+                    <i data-lucide="shopping-cart" class="w-5 h-5 shrink-0"></i> Vendas (PDV)
                 </button>
-                <button id="nav-btn-estoque" data-target="estoque" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all">
-                    <i data-lucide="layers" class="w-5 h-5"></i> Inventário
+                <button id="nav-btn-reservas" data-target="reservas" class="nav-btn w-full flex items-center justify-between gap-2 px-4 py-2.5 lg:py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all text-sm lg:text-base">
+                    <span class="flex items-center gap-3">
+                        <i data-lucide="calendar-clock" class="w-5 h-5 shrink-0"></i> Reservas
+                    </span>
+                    <span id="badge-reservas-pendentes" class="hidden px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-800">0</span>
                 </button>
-                <button id="nav-btn-fidelidade" data-target="fidelidade" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all">
-                    <i data-lucide="award" class="w-5 h-5"></i> Fidelidade
+                <button id="nav-btn-estoque" data-target="estoque" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 lg:py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all text-sm lg:text-base">
+                    <i data-lucide="layers" class="w-5 h-5 shrink-0"></i> Inventário
                 </button>
-                <button id="nav-btn-usuarios" data-target="usuarios" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all">
-                    <i data-lucide="shield-check" class="w-5 h-5"></i> Usuários (Admin)
+                <button id="nav-btn-fidelidade" data-target="fidelidade" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 lg:py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all text-sm lg:text-base">
+                    <i data-lucide="award" class="w-5 h-5 shrink-0"></i> Fidelidade
                 </button>
-                <button id="nav-btn-cardapio" data-target="cardapio" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all">
-                    <i data-lucide="layout-grid" class="w-5 h-5"></i> Cardápio Web
+                <button id="nav-btn-usuarios" data-target="usuarios" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 lg:py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all text-sm lg:text-base">
+                    <i data-lucide="shield-check" class="w-5 h-5 shrink-0"></i> Usuários (Admin)
                 </button>
-                <button id="nav-btn-qrcode" data-target="qrcode" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all">
-                    <i data-lucide="qr-code" class="w-5 h-5"></i> Gerar QR Code
+                <button id="nav-btn-cardapio" data-target="cardapio" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 lg:py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all text-sm lg:text-base">
+                    <i data-lucide="layout-grid" class="w-5 h-5 shrink-0"></i> Cardápio Web
                 </button>
-                <button id="nav-btn-configuracoes" data-target="configuracoes" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all">
-                    <i data-lucide="settings" class="w-5 h-5"></i> Configurações
+                <button id="nav-btn-qrcode" data-target="qrcode" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 lg:py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all text-sm lg:text-base">
+                    <i data-lucide="qr-code" class="w-5 h-5 shrink-0"></i> Gerar QR Code
+                </button>
+                <button id="nav-btn-configuracoes" data-target="configuracoes" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 lg:py-3 rounded-xl text-gray-500 font-bold hover:bg-orange-50 hover:text-orange-600 transition-all text-sm lg:text-base">
+                    <i data-lucide="settings" class="w-5 h-5 shrink-0"></i> Configurações
                 </button>
             </nav>
 
             <!-- CARD DO USUÁRIO LOGADO (CRITÉRIO 6) -->
-            <div id="user-profile-widget" class="p-4 mx-4 mb-2 bg-gray-50 rounded-2xl border border-gray-100 flex items-center gap-3">
+            <div id="user-profile-widget" class="p-3.5 lg:p-4 mx-4 mb-2 bg-gray-50 rounded-2xl border border-gray-100 flex items-center gap-3 shrink-0">
                 <div id="user-avatar" class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-black text-sm shrink-0 shadow-sm">
                     AD
                 </div>
@@ -148,43 +176,43 @@
                 </div>
             </div>
 
-            <div class="p-4 px-6 bg-white border-t border-gray-50">
-                <button id="btn-logout" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-500 font-bold hover:bg-red-50 transition-all">
-                    <i data-lucide="log-out" class="w-5 h-5"></i> Sair da conta
+            <div class="p-3 lg:p-4 px-4 lg:px-6 bg-white border-t border-gray-50 shrink-0">
+                <button id="btn-logout" class="w-full flex items-center gap-3 px-4 py-2.5 lg:py-3 rounded-xl text-red-500 font-bold hover:bg-red-50 transition-all text-sm lg:text-base">
+                    <i data-lucide="log-out" class="w-5 h-5 shrink-0"></i> Sair da conta
                 </button>
             </div>
         </aside>
 
         <!-- ÁREA DE CONTEÚDO PRINCIPAL -->
-        <main class="flex-1 p-6 md:p-10 bg-gray-50/50 overflow-y-auto h-full">
+        <main class="flex-1 min-w-0 min-h-0 p-4 sm:p-6 lg:p-8 bg-gray-50/50 md:overflow-y-auto estocai-scroll">
             <div id="views-container" class="max-w-6xl mx-auto pb-10">
                 
                 <!-- VIEW 1: VENDAS (PDV) -->
-                <div id="view-vendas" class="space-y-6 fade-in h-full flex flex-col">
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div id="view-vendas" class="space-y-5 lg:space-y-6 fade-in flex flex-col">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
                         <div class="flex items-center gap-3 flex-wrap">
-                            <h2 class="text-2xl font-bold text-gray-800 tracking-tight text-orange-900">Ponto de Venda (Caixa)</h2>
+                            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 tracking-tight text-orange-900">Ponto de Venda (Caixa)</h2>
                             <span id="badge-status-expediente" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">
                                 <span class="w-2 h-2 rounded-full bg-gray-400"></span> Caixa Fechado
                             </span>
                         </div>
                         <div id="container-controle-expediente" class="flex items-center gap-3">
-                            <button id="btn-controle-expediente" type="button" class="bg-emerald-600 text-white px-5 py-2.5 rounded-2xl font-bold hover:bg-emerald-700 flex items-center justify-center gap-2 transition-all shadow-md text-sm">
+                            <button id="btn-controle-expediente" type="button" class="w-full sm:w-auto bg-emerald-600 text-white px-5 py-2.5 rounded-2xl font-bold hover:bg-emerald-700 flex items-center justify-center gap-2 transition-all shadow-md text-sm">
                                 <i data-lucide="play-circle" class="w-4 h-4"></i> Iniciar Expediente
                             </button>
                         </div>
                     </div>
                     
-                    <div class="flex flex-col lg:flex-row gap-6 min-h-[500px] h-[calc(100vh-140px)]">
-                        <div class="flex-1 bg-white p-6 rounded-[32px] shadow-sm border border-gray-100 flex flex-col">
-                            <h3 class="text-lg font-bold text-gray-700 mb-4">Catálogo Rápido</h3>
-                            <div id="pdv-produtos" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 overflow-y-auto pr-2 pb-4">
+                    <div class="flex flex-col lg:flex-row gap-5 lg:gap-6 lg:items-start">
+                        <div class="flex-1 min-w-0 bg-white p-4 sm:p-6 rounded-[28px] sm:rounded-[32px] shadow-sm border border-gray-100 flex flex-col">
+                            <h3 class="text-base sm:text-lg font-bold text-gray-700 mb-3 sm:mb-4">Catálogo Rápido</h3>
+                            <div id="pdv-produtos" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 max-h-[52dvh] lg:max-h-[calc(100dvh-230px)] overflow-y-auto estocai-scroll pr-1 pb-2">
                             </div>
                         </div>
 
-                        <div class="w-full lg:w-96 bg-white p-6 rounded-[32px] shadow-sm border border-gray-100 flex flex-col">
-                            <h3 class="text-lg font-bold text-gray-700 mb-3 flex justify-between items-center">
-                                Pedido Atual <span id="badge-itens" class="bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-sm">0 itens</span>
+                        <div class="w-full lg:w-96 shrink-0 bg-white p-4 sm:p-6 rounded-[28px] sm:rounded-[32px] shadow-sm border border-gray-100 flex flex-col">
+                            <h3 class="text-base sm:text-lg font-bold text-gray-700 mb-3 flex justify-between items-center">
+                                Pedido Atual <span id="badge-itens" class="bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-xs sm:text-sm">0 itens</span>
                             </h3>
 
                             <!-- SELETOR DE CLIENTE (FIDELIDADE) -->
@@ -208,14 +236,19 @@
                                 </div>
                             </div>
                             
-                            <div id="pdv-carrinho" class="flex-1 overflow-y-auto mb-4 border-b border-gray-100 pb-4 space-y-3">
-                                <div class="text-center text-gray-400 mt-10" id="carrinho-vazio">
-                                    <i data-lucide="shopping-bag" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
-                                    <p>Nenhum item selecionado</p>
+                            <div id="pdv-carrinho" class="min-h-[110px] max-h-[30dvh] lg:max-h-[34dvh] overflow-y-auto estocai-scroll mb-3 border-b border-gray-100 pb-3 space-y-2.5">
+                                <div class="text-center text-gray-400 py-6" id="carrinho-vazio">
+                                    <i data-lucide="shopping-bag" class="w-9 h-9 mx-auto mb-2 opacity-50"></i>
+                                    <p class="text-sm">Nenhum item selecionado</p>
                                 </div>
                             </div>
 
-                            <div class="space-y-3 pt-2">
+                            <div class="space-y-2.5 pt-1">
+                                <div>
+                                    <label for="pdv-observacao-reserva" class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">Identificação / Obs. (Reserva)</label>
+                                    <input type="text" id="pdv-observacao-reserva" placeholder="Ex: Retirada 12h30 - Maria (opcional)" class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none text-xs font-medium text-gray-700">
+                                </div>
+
                                 <div>
                                     <label class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">Forma de Pagamento</label>
                                     <div class="grid grid-cols-3 gap-2">
@@ -231,17 +264,72 @@
                                     </div>
                                 </div>
 
-                                <div class="flex justify-between text-xl font-black text-gray-800 my-1">
+                                <div class="flex justify-between text-lg sm:text-xl font-black text-gray-800 my-1">
                                     <span>Total:</span>
                                     <span id="pdv-total">R$ 0,00</span>
                                 </div>
-                                <button id="btn-finalizar-venda" class="w-full bg-green-500 text-white font-bold py-4 rounded-xl hover:bg-green-600 transition-all shadow-lg shadow-green-500/30 flex justify-center items-center gap-2">
+                                <div id="aviso-expediente-fechado-pdv" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-start gap-2">
+                                    <i data-lucide="lock" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                                    <span>Expediente fechado. Clique em <strong>Iniciar Expediente</strong> para registrar vendas ou reservas.</span>
+                                </div>
+                                <button id="btn-finalizar-venda" class="w-full bg-green-500 text-white font-bold py-3.5 rounded-xl hover:bg-green-600 transition-all shadow-lg shadow-green-500/30 flex justify-center items-center gap-2 text-sm sm:text-base">
                                     <i data-lucide="check-circle" class="w-5 h-5"></i> Finalizar Venda
                                 </button>
-                                <button id="btn-limpar-carrinho" class="w-full bg-red-50 text-red-500 font-bold py-3 rounded-xl hover:bg-red-100 transition-all">
+                                <button type="button" id="btn-reservar-pedido" class="w-full bg-amber-50 text-amber-800 border border-amber-200 font-bold py-3 rounded-xl hover:bg-amber-100 transition-all flex justify-center items-center gap-2 text-sm">
+                                    <i data-lucide="bookmark-plus" class="w-4 h-4"></i> Reservar Pedido
+                                </button>
+                                <button id="btn-limpar-carrinho" class="w-full bg-red-50 text-red-500 font-bold py-2.5 rounded-xl hover:bg-red-100 transition-all text-sm">
                                     Cancelar Pedido
                                 </button>
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW 1B: RESERVAS DE PEDIDOS (ESTOQUE EM STANDBY) -->
+                <div id="view-reservas" class="hidden space-y-6 fade-in">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 tracking-tight text-orange-900">Reservas de Pedidos</h2>
+                            <p class="text-xs text-gray-400 font-medium mt-0.5">Gerencie pedidos reservados em standby, efetive vendas ou cancele devolvendo os itens ao saldo disponível</p>
+                        </div>
+                        <div class="flex items-center gap-3 flex-wrap">
+                            <button id="btn-atualizar-reservas" type="button" class="bg-orange-50 text-orange-700 border border-orange-200 px-4 py-2.5 rounded-2xl font-bold hover:bg-orange-100 flex items-center justify-center gap-2 transition-all shadow-sm text-sm">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Atualizar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap bg-gray-100 p-1.5 rounded-2xl w-full max-w-xl">
+                        <button id="tab-reservas-pendentes" class="flex-1 min-w-[95px] py-2.5 text-xs md:text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 bg-white text-orange-600 shadow-sm">
+                            <i data-lucide="clock" class="w-4 h-4"></i> Pendentes
+                        </button>
+                        <button id="tab-reservas-finalizadas" class="flex-1 min-w-[95px] py-2.5 text-xs md:text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 text-gray-500 hover:text-gray-700">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i> Finalizadas
+                        </button>
+                        <button id="tab-reservas-canceladas" class="flex-1 min-w-[95px] py-2.5 text-xs md:text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 text-gray-500 hover:text-gray-700">
+                            <i data-lucide="x-circle" class="w-4 h-4"></i> Canceladas
+                        </button>
+                        <button id="tab-reservas-todas" class="flex-1 min-w-[80px] py-2.5 text-xs md:text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 text-gray-500 hover:text-gray-700">
+                            <i data-lucide="list" class="w-4 h-4"></i> Todas
+                        </button>
+                    </div>
+
+                    <div class="mt-4 mb-2">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-5 h-5 absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                            <input type="text" id="input-pesquisa-reservas" placeholder="Buscar reserva por cliente, identificação, item ou observação..." class="w-full pl-12 pr-4 py-3 rounded-xl bg-white border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700 shadow-sm transition-all">
+                        </div>
+                    </div>
+
+                    <div id="aviso-expediente-fechado-reservas" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800 flex items-start sm:items-center gap-2 shadow-sm">
+                        <i data-lucide="lock" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
+                        <span>Expediente fechado. Abra o expediente na aba <strong>Vendas (PDV)</strong> para registrar novas reservas ou finalizar / dar baixa em reservas pendentes.</span>
+                    </div>
+
+                    <div id="lista-reservas" class="space-y-4">
+                        <div class="bg-white rounded-[28px] p-10 text-center text-gray-400 italic border border-gray-100 shadow-sm">
+                            Carregando reservas...
                         </div>
                     </div>
                 </div>
@@ -307,7 +395,7 @@
                             <h2 class="text-2xl font-bold text-gray-800 tracking-tight text-orange-900">Programa de Fidelidade</h2>
                             <p class="text-xs text-gray-400 font-medium mt-1">Gerencie clientes cadastrados, compras válidas e recompensas</p>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-3 flex-wrap">
                             <button id="btn-ir-config-fidelidade" type="button" class="bg-orange-50 text-orange-600 border border-orange-200 px-5 py-3 rounded-2xl font-bold hover:bg-orange-100 flex items-center justify-center gap-2 transition-all shadow-sm">
                                 <i data-lucide="sliders" class="w-5 h-5"></i> Configurar Regras
                             </button>
@@ -424,9 +512,9 @@
                         
                         <div class="bg-orange-50 p-4 rounded-2xl border border-orange-100 max-w-md w-full">
                             <p class="text-orange-800 font-medium text-sm mb-3">Link do seu Cardápio Digital:</p>
-                            <div class="flex gap-2">
+                            <div class="flex flex-col sm:flex-row gap-2">
                                 <input type="text" id="qr-url-input" class="w-full px-4 py-3 rounded-xl bg-white border border-orange-200 focus:ring-2 focus:ring-orange-500 outline-none transition-all text-gray-600 text-sm" readonly>
-                                <button id="btn-gerar-qr" class="bg-orange-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-orange-700 transition-all shadow-md flex items-center gap-2">
+                                <button id="btn-gerar-qr" class="bg-orange-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-orange-700 transition-all shadow-md flex items-center justify-center gap-2 shrink-0">
                                     <i data-lucide="zap" class="w-4 h-4"></i> Gerar
                                 </button>
                             </div>
@@ -504,31 +592,83 @@
                         </form>
                     </div>
 
-                    <!-- CONFIGURAÇÃO DE ALERTA DE REESTOQUE (LIMIAR MÍNIMO) -->
-                    <div class="bg-white rounded-[32px] p-8 shadow-sm border border-gray-100 max-w-2xl">
+                    <!-- CONFIGURAÇÃO DE ALERTA DE REESTOQUE POR ROTATIVIDADE (EXCLUSIVO ADMIN) -->
+                    <div class="bg-white rounded-[28px] sm:rounded-[32px] p-6 sm:p-8 shadow-sm border border-gray-100 max-w-2xl">
                         <form id="form-config-estoque" class="space-y-6">
                             <div class="bg-amber-50/70 p-4 rounded-2xl border border-amber-100 flex items-start gap-3">
                                 <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
                                     <i data-lucide="alert-triangle" class="w-5 h-5"></i>
                                 </div>
                                 <div>
-                                    <p class="text-sm font-bold text-amber-900">Alerta de Reestoque (Limiar Mínimo)</p>
+                                    <p class="text-sm font-bold text-amber-900">Alertas de Estoque Mínimo por Rotatividade</p>
                                     <p class="text-xs text-amber-800/80 font-medium mt-0.5">
-                                        Defina a quantidade mínima de segurança. Qualquer item no Estoque do Dia ou Estoque Geral com quantidade menor ou igual a este limiar receberá destaque visual de aviso (⚠️).
+                                        Defina os limiares padrão para itens de <strong>Alta</strong> e <strong>Baixa Rotatividade</strong>. Regra de precedência: 1º Limite individual do produto → 2º Padrão da rotatividade → 3º Limiar global (fallback legado).
                                     </p>
                                 </div>
                             </div>
 
-                            <div class="max-w-xs">
-                                <label for="config-estoque-limiar" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Limiar de Estoque Mínimo</label>
-                                <input type="number" id="config-estoque-limiar" step="1" min="0" value="0" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div>
+                                    <label for="config-estoque-alta" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Alta Rotatividade</label>
+                                    <input type="number" id="config-estoque-alta" step="1" min="0" value="0" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
+                                    <p class="text-[11px] text-gray-400 mt-1">Padrão p/ giro rápido</p>
+                                </div>
+                                <div>
+                                    <label for="config-estoque-baixa" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Baixa Rotatividade</label>
+                                    <input type="number" id="config-estoque-baixa" step="1" min="0" value="0" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
+                                    <p class="text-[11px] text-gray-400 mt-1">Padrão p/ giro lento</p>
+                                </div>
+                                <div>
+                                    <label for="config-estoque-limiar" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Global (Legado)</label>
+                                    <input type="number" id="config-estoque-limiar" step="1" min="0" value="0" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
+                                    <p class="text-[11px] text-gray-400 mt-1">Fallback sem rotatividade</p>
+                                </div>
                             </div>
 
                             <div id="config-estoque-feedback" class="hidden p-3.5 rounded-xl text-xs font-bold flex items-center gap-2"></div>
 
                             <div class="pt-2 flex justify-end">
                                 <button type="submit" id="btn-salvar-config-estoque" class="px-6 py-3 rounded-xl font-bold text-white bg-gray-800 hover:bg-black transition-all shadow-lg flex items-center gap-2">
-                                    <i data-lucide="save" class="w-4 h-4"></i> Salvar Limiar de Estoque
+                                    <i data-lucide="save" class="w-4 h-4"></i> Salvar Limiares de Estoque
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- CONFIGURAÇÃO DE CUSTOS E MARGEM DE LUCRO (EXCLUSIVO ADMIN) -->
+                    <div class="bg-white rounded-[28px] sm:rounded-[32px] p-6 sm:p-8 shadow-sm border border-gray-100 max-w-2xl">
+                        <form id="form-config-custos-margem" class="space-y-6">
+                            <div class="bg-emerald-50/70 p-4 rounded-2xl border border-emerald-100 flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="trending-up" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-bold text-emerald-900">Parâmetros de Custo e Margem de Lucro</p>
+                                    <p id="resumo-regra-margem" class="text-xs text-emerald-800/80 font-medium mt-0.5">
+                                        Defina a margem de lucro padrão (%) sugerida automaticamente ao precificar itens do Estoque do Dia a partir do custo unitário da ficha técnica.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="config-margem-padrao" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Margem de Lucro Padrão (%)</label>
+                                    <input type="number" id="config-margem-padrao" step="0.1" min="0" value="50" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-gray-700">
+                                </div>
+                                <div>
+                                    <label for="config-modo-calculo-margem" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Método de Cálculo</label>
+                                    <select id="config-modo-calculo-margem" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-gray-700">
+                                        <option value="markup">Sobre o Custo (Markup)</option>
+                                        <option value="margem_venda">Sobre Preço de Venda (Margem Bruta)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div id="config-custos-margem-feedback" class="hidden p-3.5 rounded-xl text-xs font-bold flex items-center gap-2"></div>
+
+                            <div class="pt-2 flex justify-end">
+                                <button type="submit" id="btn-salvar-config-custos-margem" class="px-6 py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-600/20 flex items-center gap-2">
+                                    <i data-lucide="save" class="w-4 h-4"></i> Salvar Parâmetros de Margem
                                 </button>
                             </div>
                         </form>
@@ -540,103 +680,168 @@
     </div>
 
     <!-- MODAL 1: PRODUTO / ESTOQUE -->
-    <div id="modal-produto" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in px-4">
-        <div class="bg-white rounded-[32px] p-8 w-full max-w-md shadow-2xl border border-gray-100 relative">
-            <h3 id="modal-titulo" class="text-2xl font-black text-gray-800 tracking-tight mb-6 text-orange-900">Novo Item</h3>
+    <div id="modal-produto" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in p-3 sm:p-4">
+        <div class="bg-white rounded-[28px] sm:rounded-[32px] w-full max-w-lg max-h-[90dvh] flex flex-col shadow-2xl border border-gray-100 relative overflow-hidden">
+            <div class="shrink-0 px-6 sm:px-8 pt-6 pb-4 border-b border-gray-100">
+                <h3 id="modal-titulo" class="text-xl sm:text-2xl font-black text-gray-800 tracking-tight text-orange-900">Novo Item</h3>
+            </div>
             
-            <form id="form-produto" class="space-y-4">
-                <input type="hidden" id="prod-id">
-                <input type="hidden" id="prod-modo-entrada-lote" value="false">
-                <div>
-                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Nome do Item</label>
-                    <input type="text" id="prod-nome" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
-                </div>
-                
-                <div class="grid grid-cols-2 gap-4">
+            <form id="form-produto" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div class="flex-1 min-h-0 overflow-y-auto estocai-scroll px-6 sm:px-8 py-4 space-y-4">
+                    <input type="hidden" id="prod-id">
+                    <input type="hidden" id="prod-modo-entrada-lote" value="false">
                     <div>
-                        <label id="label-prod-preco" for="prod-preco" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Preço / Custo (R$)</label>
-                        <input type="number" id="prod-preco" step="0.01" min="0" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Nome do Item</label>
+                        <input type="text" id="prod-nome" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
                     </div>
-                    <div>
-                        <label id="label-prod-estoque" for="prod-estoque" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Estoque</label>
-                        <input type="number" id="prod-estoque" step="any" required min="0" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Categoria</label>
-                        <input type="text" id="prod-categoria" value="Geral" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
-                    </div>
-                    <div>
-                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Unidade</label>
-                        <select id="prod-unidade" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
-                            <option value="un">Unidade (un)</option>
-                            <option value="kg">Quilo (kg)</option>
-                            <option value="g">Grama (g)</option>
-                            <option value="L">Litro (L)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Destino (Estoque)</label>
-                    <select id="prod-tipo" class="w-full px-4 py-3 rounded-xl bg-orange-50 border border-orange-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-orange-700">
-                        <option value="DIA">Vendas (Dia) - Aparece no PDV</option>
-                        <option value="GERAL">Matéria-Prima (Geral)</option>
-                    </select>
-                </div>
-
-                <!-- CONTROLE DE LOTE E VALIDADE (FEFO) - EXIBIDO PARA MATÉRIA-PRIMA (GERAL) -->
-                <div id="secao-controle-lote" class="hidden bg-blue-50/70 border border-blue-100 rounded-xl p-4 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <label class="text-xs font-black text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
-                            <i data-lucide="calendar" class="w-4 h-4 text-blue-600"></i> CONTROLE DE LOTE E VALIDADE (FEFO)
-                        </label>
-                        <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full">Estoque Geral</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="lote-numero-input" class="text-[11px] font-bold text-blue-900 uppercase tracking-wider block mb-1">NÚMERO DO LOTE *</label>
-                            <input type="text" id="lote-numero-input" placeholder="Ex: LOTE-2026-01" class="w-full px-3 py-2.5 rounded-xl bg-white border border-blue-200 focus:ring-2 focus:ring-blue-500 outline-none text-xs font-bold text-gray-800">
+                            <label id="label-prod-preco" for="prod-preco" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Preço / Custo (R$)</label>
+                            <input type="number" id="prod-preco" step="0.01" min="0" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
                         </div>
                         <div>
-                            <label for="lote-validade-input" class="text-[11px] font-bold text-blue-900 uppercase tracking-wider block mb-1">DATA DE VALIDADE *</label>
-                            <input type="date" id="lote-validade-input" class="w-full px-3 py-2.5 rounded-xl bg-white border border-blue-200 focus:ring-2 focus:ring-blue-500 outline-none text-xs font-bold text-gray-800">
+                            <label id="label-prod-estoque" for="prod-estoque" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Estoque</label>
+                            <input type="number" id="prod-estoque" step="any" required min="0" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
                         </div>
                     </div>
 
-                    <div id="lista-lotes-existentes-modal" class="hidden pt-1 space-y-1"></div>
-                </div>
-
-                <!-- FICHA TÉCNICA / RECEITA (EXIBIDA PARA PRODUTOS DO ESTOQUE DO DIA) -->
-                <div id="secao-ficha-tecnica" class="bg-orange-50/60 p-4 rounded-2xl border border-orange-100 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <label class="text-xs font-black text-orange-900 uppercase tracking-wider flex items-center gap-1.5">
-                            <i data-lucide="clipboard-list" class="w-4 h-4 text-orange-600"></i> Ficha Técnica / Receita (Por 1 un)
-                        </label>
-                        <span class="text-[10px] font-bold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full">Insumos do Estoque Geral</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Categoria</label>
+                            <input type="text" id="prod-categoria" value="Geral" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Unidade</label>
+                            <select id="prod-unidade" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                                <option value="un">Unidade (un)</option>
+                                <option value="kg">Quilo (kg)</option>
+                                <option value="g">Grama (g)</option>
+                                <option value="L">Litro (L)</option>
+                                <option value="ml">Mililitro (ml)</option>
+                            </select>
+                        </div>
                     </div>
 
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <select id="receita-insumo-select" class="flex-1 px-3 py-2 rounded-xl bg-white border border-orange-200 focus:ring-2 focus:ring-orange-500 outline-none text-xs font-bold text-gray-700">
-                            <option value="">Selecione um insumo (Estoque Geral)...</option>
+                    <!-- ROTATIVIDADE E ESTOQUE MÍNIMO INDIVIDUAL (ITEM 1) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="prod-rotatividade" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Rotatividade</label>
+                            <select id="prod-rotatividade" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                                <option value="">Padrão (Global)</option>
+                                <option value="alta">Alta Rotatividade</option>
+                                <option value="baixa">Baixa Rotatividade</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="prod-estoque-minimo" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Estoque Mínimo (Opcional)</label>
+                            <input type="number" id="prod-estoque-minimo" step="any" min="0" placeholder="Usar padrão da rotatividade" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Destino (Estoque)</label>
+                        <select id="prod-tipo" class="w-full px-4 py-3 rounded-xl bg-orange-50 border border-orange-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-orange-700">
+                            <option value="DIA">Vendas (Dia) - Aparece no PDV</option>
+                            <option value="GERAL">Matéria-Prima (Geral)</option>
                         </select>
-                        <input type="number" id="receita-insumo-qtd" step="0.01" min="0.01" placeholder="Qtd" class="w-full sm:w-24 px-3 py-2 rounded-xl bg-white border border-orange-200 focus:ring-2 focus:ring-orange-500 outline-none text-xs font-bold text-gray-700">
-                        <button type="button" id="btn-adicionar-insumo-receita" class="px-3 py-2 rounded-xl bg-orange-600 text-white hover:bg-orange-700 font-bold text-xs flex items-center justify-center gap-1 transition-all shrink-0">
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Incluir
-                        </button>
                     </div>
 
-                    <div id="lista-insumos-receita" class="space-y-1.5 max-h-36 overflow-y-auto">
-                        <p class="text-[11px] text-gray-400 italic">Nenhum insumo vinculado à receita.</p>
+                    <!-- CONTROLE DE LOTE E VALIDADE (FEFO) - EXIBIDO PARA MATÉRIA-PRIMA (GERAL) -->
+                    <div id="secao-controle-lote" class="hidden bg-blue-50/70 border border-blue-100 rounded-xl p-4 space-y-3">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <label class="text-xs font-black text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="calendar" class="w-4 h-4 text-blue-600"></i> CONTROLE DE LOTE E VALIDADE (FEFO)
+                            </label>
+                            <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full">Estoque Geral</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="lote-numero-input" class="text-[11px] font-bold text-blue-900 uppercase tracking-wider block mb-1">NÚMERO DO LOTE *</label>
+                                <input type="text" id="lote-numero-input" placeholder="Ex: LOTE-2026-01" class="w-full px-3 py-2.5 rounded-xl bg-white border border-blue-200 focus:ring-2 focus:ring-blue-500 outline-none text-xs font-bold text-gray-800">
+                            </div>
+                            <div>
+                                <label for="lote-validade-input" class="text-[11px] font-bold text-blue-900 uppercase tracking-wider block mb-1">DATA DE VALIDADE *</label>
+                                <input type="date" id="lote-validade-input" class="w-full px-3 py-2.5 rounded-xl bg-white border border-blue-200 focus:ring-2 focus:ring-blue-500 outline-none text-xs font-bold text-gray-800">
+                            </div>
+                        </div>
+
+                        <div id="lista-lotes-existentes-modal" class="hidden pt-1 space-y-1"></div>
+                    </div>
+
+                    <!-- FICHA TÉCNICA / RECEITA + CUSTO E MARGEM (EXIBIDA PARA PRODUTOS DO ESTOQUE DO DIA) -->
+                    <div id="secao-ficha-tecnica" class="bg-orange-50/60 p-4 rounded-2xl border border-orange-100 space-y-3">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <label class="text-xs font-black text-orange-900 uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="clipboard-list" class="w-4 h-4 text-orange-600"></i> Ficha Técnica / Receita (Por 1 un)
+                            </label>
+                            <span class="text-[10px] font-bold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full">Insumos do Estoque Geral</span>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <select id="receita-insumo-select" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-orange-200 focus:ring-2 focus:ring-orange-500 outline-none text-xs font-bold text-gray-700">
+                                <option value="">Selecione um insumo (Estoque Geral)...</option>
+                            </select>
+                            <div class="flex gap-2">
+                                <input type="number" id="receita-insumo-qtd" step="any" min="0.0001" placeholder="Qtd" class="flex-1 sm:w-20 px-3 py-2 rounded-xl bg-white border border-orange-200 focus:ring-2 focus:ring-orange-500 outline-none text-xs font-bold text-gray-700">
+                                <select id="receita-insumo-unidade" class="w-20 px-2 py-2 rounded-xl bg-white border border-orange-200 focus:ring-2 focus:ring-orange-500 outline-none text-xs font-bold text-gray-700" title="Unidade usada na receita">
+                                    <option value="un">un</option>
+                                    <option value="kg">kg</option>
+                                    <option value="g">g</option>
+                                    <option value="L">L</option>
+                                    <option value="ml">ml</option>
+                                </select>
+                                <button type="button" id="btn-adicionar-insumo-receita" class="px-3 py-2 rounded-xl bg-orange-600 text-white hover:bg-orange-700 font-bold text-xs flex items-center justify-center gap-1 transition-all shrink-0">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Incluir
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="lista-insumos-receita" class="space-y-1.5 max-h-36 overflow-y-auto estocai-scroll">
+                            <p class="text-[11px] text-gray-400 italic">Nenhum insumo vinculado à receita.</p>
+                        </div>
+
+                        <!-- ANÁLISE DE CUSTO UNITÁRIO E MARGEM DE LUCRO (ITEM 2) -->
+                        <div id="secao-custo-margem-dia" class="bg-white rounded-xl border border-orange-200/80 p-3.5 space-y-2.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-gray-600 flex items-center gap-1.5">
+                                    <i data-lucide="calculator" class="w-3.5 h-3.5 text-orange-600"></i> Custo de Produção (1 un):
+                                </span>
+                                <span id="preview-custo-unitario" class="font-black text-gray-800 text-sm">R$ 0,00</span>
+                            </div>
+
+                            <div id="aviso-insumos-sem-custo" class="hidden p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800 flex items-start gap-1.5">
+                                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5"></i>
+                                <span id="texto-insumos-sem-custo"></span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                <div>
+                                    <label for="prod-margem-percent" class="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">Margem de Lucro (%)</label>
+                                    <input type="number" id="prod-margem-percent" step="0.1" placeholder="Ex: 50" class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-emerald-500 outline-none text-xs font-bold text-gray-800">
+                                </div>
+                                <div class="flex flex-col justify-between bg-gray-50 rounded-xl px-3 py-2 border border-gray-100">
+                                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Lucro por Unidade</span>
+                                    <span id="preview-lucro-unitario" class="text-sm font-black text-emerald-600">R$ 0,00</span>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 pt-2 border-t border-gray-100 text-xs flex-wrap">
+                                <span class="text-gray-500 font-medium">
+                                    Sugerido (<span id="label-margem-padrao-modal">50%</span>): <strong id="preview-preco-sugerido" class="text-orange-700">R$ 0,00</strong>
+                                </span>
+                                <button type="button" id="btn-aplicar-preco-sugerido" class="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200 font-bold text-[11px] transition-all">
+                                    Aplicar sugerido
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 
-                <div class="pt-6 flex justify-end gap-3">
-                    <button type="button" id="btn-cancelar-modal" class="px-6 py-3 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
-                    <button type="submit" id="btn-salvar-produto" class="px-6 py-3 rounded-xl font-bold text-white bg-orange-600 hover:bg-orange-700 transition-all shadow-lg shadow-orange-600/30 flex items-center gap-2">
+                <div class="shrink-0 px-6 sm:px-8 py-4 border-t border-gray-100 bg-white flex flex-wrap justify-end gap-3">
+                    <button type="button" id="btn-cancelar-modal" class="px-5 py-2.5 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
+                    <button type="submit" id="btn-salvar-produto" class="px-6 py-2.5 rounded-xl font-bold text-white bg-orange-600 hover:bg-orange-700 transition-all shadow-lg shadow-orange-600/30 flex items-center gap-2">
                         <i data-lucide="save" class="w-4 h-4"></i> Salvar
                     </button>
                 </div>
@@ -645,40 +850,44 @@
     </div>
 
     <!-- MODAL 2: CLIENTE / FIDELIDADE -->
-    <div id="modal-cliente" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in px-4">
-        <div class="bg-white rounded-[32px] p-8 w-full max-w-md shadow-2xl border border-gray-100 relative">
-            <h3 id="modal-cliente-titulo" class="text-2xl font-black text-gray-800 tracking-tight mb-6 text-orange-900">Novo Cliente</h3>
+    <div id="modal-cliente" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in p-3 sm:p-4">
+        <div class="bg-white rounded-[28px] sm:rounded-[32px] w-full max-w-md max-h-[90dvh] flex flex-col shadow-2xl border border-gray-100 relative overflow-hidden">
+            <div class="shrink-0 px-6 sm:px-8 pt-6 pb-4 border-b border-gray-100">
+                <h3 id="modal-cliente-titulo" class="text-xl sm:text-2xl font-black text-gray-800 tracking-tight text-orange-900">Novo Cliente</h3>
+            </div>
             
-            <form id="form-cliente" class="space-y-4">
-                <input type="hidden" id="cliente-id">
-                
-                <div>
-                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Nome Completo</label>
-                    <input type="text" id="cliente-nome" required placeholder="Ex: Carlos Eduardo Silva" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
-                </div>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <form id="form-cliente" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div class="flex-1 min-h-0 overflow-y-auto estocai-scroll px-6 sm:px-8 py-4 space-y-4">
+                    <input type="hidden" id="cliente-id">
+                    
                     <div>
-                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">CPF</label>
-                        <input type="text" id="cliente-cpf" required placeholder="000.000.000-00" maxlength="14" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Nome Completo</label>
+                        <input type="text" id="cliente-nome" required placeholder="Ex: Carlos Eduardo Silva" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
                     </div>
-                    <div>
-                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Celular / WhatsApp</label>
-                        <input type="text" id="cliente-telefone" required placeholder="(15) 99999-9999" maxlength="15" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">CPF</label>
+                            <input type="text" id="cliente-cpf" required placeholder="000.000.000-00" maxlength="14" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Celular / WhatsApp</label>
+                            <input type="text" id="cliente-telefone" required placeholder="(15) 99999-9999" maxlength="15" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                        </div>
                     </div>
-                </div>
 
-                <div>
-                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Compras Válidas (Pontos)</label>
-                    <div class="flex items-center gap-3">
-                        <input type="number" id="cliente-compras" min="0" value="0" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
-                        <span class="text-xs text-gray-400 font-medium whitespace-nowrap">Meta: 10 compras</span>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Compras Válidas (Pontos)</label>
+                        <div class="flex items-center gap-3">
+                            <input type="number" id="cliente-compras" min="0" value="0" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                            <span class="text-xs text-gray-400 font-medium whitespace-nowrap">Meta: 10 compras</span>
+                        </div>
                     </div>
                 </div>
                 
-                <div class="pt-6 flex justify-end gap-3">
-                    <button type="button" id="btn-cancelar-modal-cliente" class="px-6 py-3 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
-                    <button type="submit" id="btn-salvar-cliente" class="px-6 py-3 rounded-xl font-bold text-white bg-orange-600 hover:bg-orange-700 transition-all shadow-lg shadow-orange-600/30 flex items-center gap-2">
+                <div class="shrink-0 px-6 sm:px-8 py-4 border-t border-gray-100 bg-white flex flex-wrap justify-end gap-3">
+                    <button type="button" id="btn-cancelar-modal-cliente" class="px-5 py-2.5 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
+                    <button type="submit" id="btn-salvar-cliente" class="px-6 py-2.5 rounded-xl font-bold text-white bg-orange-600 hover:bg-orange-700 transition-all shadow-lg shadow-orange-600/30 flex items-center gap-2">
                         <i data-lucide="save" class="w-4 h-4"></i> Salvar
                     </button>
                 </div>
@@ -687,52 +896,56 @@
     </div>
 
     <!-- MODAL 3: USUÁRIO / ADMIN -->
-    <div id="modal-usuario" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in px-4">
-        <div class="bg-white rounded-[32px] p-8 w-full max-w-md shadow-2xl border border-gray-100 relative">
-            <h3 id="modal-usuario-titulo" class="text-2xl font-black text-gray-800 tracking-tight mb-6 text-orange-900">Novo Usuário</h3>
+    <div id="modal-usuario" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in p-3 sm:p-4">
+        <div class="bg-white rounded-[28px] sm:rounded-[32px] w-full max-w-md max-h-[90dvh] flex flex-col shadow-2xl border border-gray-100 relative overflow-hidden">
+            <div class="shrink-0 px-6 sm:px-8 pt-6 pb-4 border-b border-gray-100">
+                <h3 id="modal-usuario-titulo" class="text-xl sm:text-2xl font-black text-gray-800 tracking-tight text-orange-900">Novo Usuário</h3>
+            </div>
             
-            <form id="form-usuario" class="space-y-4">
-                <input type="hidden" id="usuario-id">
-                
-                <div>
-                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Nome Completo</label>
-                    <input type="text" id="usuario-nome" required placeholder="Ex: Vinícius Oliveira" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
-                </div>
-                
-                <div>
-                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">E-mail de Acesso</label>
-                    <input type="email" id="usuario-email" required placeholder="exemplo@estocai.com" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <form id="form-usuario" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div class="flex-1 min-h-0 overflow-y-auto estocai-scroll px-6 sm:px-8 py-4 space-y-4">
+                    <input type="hidden" id="usuario-id">
+                    
                     <div>
-                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Cargo / Perfil</label>
-                        <select id="usuario-cargo" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
-                            <option value="ADMIN">Administrador</option>
-                            <option value="CAIXA">Operador de Caixa</option>
-                            <option value="ESTOQUISTA">Repositor de Estoque</option>
-                        </select>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Nome Completo</label>
+                        <input type="text" id="usuario-nome" required placeholder="Ex: Vinícius Oliveira" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
                     </div>
+                    
                     <div>
-                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Status</label>
-                        <select id="usuario-status" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
-                            <option value="true">Ativo</option>
-                            <option value="false">Inativo</option>
-                        </select>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">E-mail de Acesso</label>
+                        <input type="email" id="usuario-email" required placeholder="exemplo@estocai.com" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
                     </div>
-                </div>
 
-                <div>
-                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">
-                        <span id="label-senha">Senha Provisória</span>
-                        <span id="hint-senha" class="text-[10px] text-gray-400 normal-case font-normal ml-1"></span>
-                    </label>
-                    <input type="password" id="usuario-senha" placeholder="••••••••" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Cargo / Perfil</label>
+                            <select id="usuario-cargo" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
+                                <option value="ADMIN">Administrador</option>
+                                <option value="CAIXA">Operador de Caixa</option>
+                                <option value="ESTOQUISTA">Repositor de Estoque</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Status</label>
+                            <select id="usuario-status" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
+                                <option value="true">Ativo</option>
+                                <option value="false">Inativo</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">
+                            <span id="label-senha">Senha Provisória</span>
+                            <span id="hint-senha" class="text-[10px] text-gray-400 normal-case font-normal ml-1"></span>
+                        </label>
+                        <input type="password" id="usuario-senha" placeholder="••••••••" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-medium text-gray-700">
+                    </div>
                 </div>
                 
-                <div class="pt-6 flex justify-end gap-3">
-                    <button type="button" id="btn-cancelar-modal-usuario" class="px-6 py-3 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
-                    <button type="submit" id="btn-salvar-usuario" class="px-6 py-3 rounded-xl font-bold text-white bg-orange-600 hover:bg-orange-700 transition-all shadow-lg shadow-orange-600/30 flex items-center gap-2">
+                <div class="shrink-0 px-6 sm:px-8 py-4 border-t border-gray-100 bg-white flex flex-wrap justify-end gap-3">
+                    <button type="button" id="btn-cancelar-modal-usuario" class="px-5 py-2.5 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
+                    <button type="submit" id="btn-salvar-usuario" class="px-6 py-2.5 rounded-xl font-bold text-white bg-orange-600 hover:bg-orange-700 transition-all shadow-lg shadow-orange-600/30 flex items-center gap-2">
                         <i data-lucide="save" class="w-4 h-4"></i> Salvar
                     </button>
                 </div>
@@ -741,9 +954,9 @@
     </div>
 
     <!-- MODAL 4: INICIAR EXPEDIENTE (ABERTURA DE CAIXA) -->
-    <div id="modal-iniciar-expediente" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in px-4">
-        <div class="bg-white rounded-[32px] p-8 w-full max-w-md shadow-2xl border border-gray-100 relative">
-            <div class="flex items-center gap-3 mb-4">
+    <div id="modal-iniciar-expediente" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in p-3 sm:p-4">
+        <div class="bg-white rounded-[28px] sm:rounded-[32px] w-full max-w-md max-h-[90dvh] flex flex-col shadow-2xl border border-gray-100 relative overflow-hidden">
+            <div class="shrink-0 px-6 sm:px-8 pt-6 pb-4 border-b border-gray-100 flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                     <i data-lucide="play-circle" class="w-5 h-5"></i>
                 </div>
@@ -753,16 +966,18 @@
                 </div>
             </div>
 
-            <form id="form-iniciar-expediente" class="space-y-4">
-                <div>
-                    <label for="input-expediente-valor-inicial" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Valor Inicial em Caixa (R$)</label>
-                    <input type="number" id="input-expediente-valor-inicial" step="0.01" min="0" value="0.00" required placeholder="Ex: 100.00" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-gray-800 text-lg">
-                    <p class="text-[11px] text-gray-400 mt-1">Informe o fundo de troco em espécie disponível na abertura.</p>
+            <form id="form-iniciar-expediente" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div class="flex-1 min-h-0 overflow-y-auto estocai-scroll px-6 sm:px-8 py-4 space-y-4">
+                    <div>
+                        <label for="input-expediente-valor-inicial" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Valor Inicial em Caixa (R$)</label>
+                        <input type="number" id="input-expediente-valor-inicial" step="0.01" min="0" value="0.00" required placeholder="Ex: 100.00" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-gray-800 text-lg">
+                        <p class="text-[11px] text-gray-400 mt-1">Informe o fundo de troco em espécie disponível na abertura.</p>
+                    </div>
                 </div>
 
-                <div class="pt-4 flex justify-end gap-3">
-                    <button type="button" id="btn-cancelar-iniciar-expediente" class="px-5 py-3 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
-                    <button type="submit" id="btn-confirmar-iniciar-expediente" class="px-6 py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-600/30 flex items-center gap-2">
+                <div class="shrink-0 px-6 sm:px-8 py-4 border-t border-gray-100 bg-white flex flex-wrap justify-end gap-3">
+                    <button type="button" id="btn-cancelar-iniciar-expediente" class="px-5 py-2.5 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
+                    <button type="submit" id="btn-confirmar-iniciar-expediente" class="px-6 py-2.5 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-600/30 flex items-center gap-2">
                         <i data-lucide="check-circle" class="w-4 h-4"></i> Confirmar Abertura
                     </button>
                 </div>
@@ -771,9 +986,9 @@
     </div>
 
     <!-- MODAL 5: ENCERRAR EXPEDIENTE (FECHAMENTO DE CAIXA - TODOS OS MEIOS DE PAGAMENTO) -->
-    <div id="modal-encerrar-expediente" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in px-4">
-        <div class="bg-white rounded-[32px] p-8 w-full max-w-lg shadow-2xl border border-gray-100 relative max-h-[92vh] overflow-y-auto">
-            <div class="flex items-center gap-3 mb-4">
+    <div id="modal-encerrar-expediente" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in p-3 sm:p-4">
+        <div class="bg-white rounded-[28px] sm:rounded-[32px] w-full max-w-lg max-h-[90dvh] flex flex-col shadow-2xl border border-gray-100 relative overflow-hidden">
+            <div class="shrink-0 px-6 sm:px-8 pt-6 pb-4 border-b border-gray-100 flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
                     <i data-lucide="lock" class="w-5 h-5"></i>
                 </div>
@@ -783,78 +998,80 @@
                 </div>
             </div>
 
-            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-1.5 text-xs mb-4">
-                <div class="flex justify-between text-gray-500 font-medium">
-                    <span>Valor Inicial (Fundo de Troco):</span>
-                    <span id="resumo-exp-inicial" class="font-bold text-gray-700">R$ 0,00</span>
-                </div>
-                <div class="flex justify-between text-gray-500 font-medium">
-                    <span>Total de Vendas em Dinheiro:</span>
-                    <span id="resumo-exp-vendas-dinheiro" class="font-bold text-emerald-600">+ R$ 0,00</span>
-                </div>
-                <div class="flex justify-between text-gray-500 font-medium">
-                    <span>Total de Vendas em Cartão (Crédito/Débito):</span>
-                    <span id="resumo-exp-vendas-cartao" class="font-bold text-blue-600">+ R$ 0,00</span>
-                </div>
-                <div class="flex justify-between text-gray-500 font-medium">
-                    <span>Total de Vendas em PIX / Outros:</span>
-                    <span id="resumo-exp-vendas-pix" class="font-bold text-purple-600">+ R$ 0,00</span>
-                </div>
-                <div class="flex justify-between text-gray-800 font-black text-sm pt-2 border-t border-gray-200">
-                    <span>Valor Total Esperado:</span>
-                    <span id="resumo-exp-esperado">R$ 0,00</span>
-                </div>
-            </div>
-
-            <form id="form-encerrar-expediente" class="space-y-3">
-                <div id="grupo-input-contagem-final" class="space-y-3">
-                    <div>
-                        <label for="input-expediente-valor-dinheiro" class="text-xs font-bold text-gray-500 uppercase tracking-wider flex justify-between mb-1">
-                            <span>Dinheiro Físico na Gaveta (R$)</span>
-                            <span id="hint-esperado-dinheiro" class="text-[10px] text-gray-400 font-bold">Esperado: R$ 0,00</span>
-                        </label>
-                        <input type="number" id="input-expediente-valor-dinheiro" step="0.01" min="0" required placeholder="0.00" class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-800">
+            <form id="form-encerrar-expediente" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div class="flex-1 min-h-0 overflow-y-auto estocai-scroll px-6 sm:px-8 py-4 space-y-4">
+                    <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-1.5 text-xs">
+                        <div class="flex justify-between text-gray-500 font-medium">
+                            <span>Valor Inicial (Fundo de Troco):</span>
+                            <span id="resumo-exp-inicial" class="font-bold text-gray-700">R$ 0,00</span>
+                        </div>
+                        <div class="flex justify-between text-gray-500 font-medium">
+                            <span>Total de Vendas em Dinheiro:</span>
+                            <span id="resumo-exp-vendas-dinheiro" class="font-bold text-emerald-600">+ R$ 0,00</span>
+                        </div>
+                        <div class="flex justify-between text-gray-500 font-medium">
+                            <span>Total de Vendas em Cartão (Crédito/Débito):</span>
+                            <span id="resumo-exp-vendas-cartao" class="font-bold text-blue-600">+ R$ 0,00</span>
+                        </div>
+                        <div class="flex justify-between text-gray-500 font-medium">
+                            <span>Total de Vendas em PIX / Outros:</span>
+                            <span id="resumo-exp-vendas-pix" class="font-bold text-purple-600">+ R$ 0,00</span>
+                        </div>
+                        <div class="flex justify-between text-gray-800 font-black text-sm pt-2 border-t border-gray-200">
+                            <span>Valor Total Esperado:</span>
+                            <span id="resumo-exp-esperado">R$ 0,00</span>
+                        </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div id="grupo-input-contagem-final" class="space-y-3">
                         <div>
-                            <label for="input-expediente-valor-cartao" class="text-xs font-bold text-gray-500 uppercase tracking-wider flex justify-between mb-1">
-                                <span>Total Maquininha/Cartão (R$)</span>
+                            <label for="input-expediente-valor-dinheiro" class="text-xs font-bold text-gray-500 uppercase tracking-wider flex flex-wrap justify-between gap-1 mb-1">
+                                <span>Dinheiro Físico na Gaveta (R$)</span>
+                                <span id="hint-esperado-dinheiro" class="text-[10px] text-gray-400 font-bold">Esperado: R$ 0,00</span>
                             </label>
-                            <input type="number" id="input-expediente-valor-cartao" step="0.01" min="0" required placeholder="0.00" class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-800">
+                            <input type="number" id="input-expediente-valor-dinheiro" step="0.01" min="0" required placeholder="0.00" class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-800">
                         </div>
-                        <div>
-                            <label for="input-expediente-valor-pix" class="text-xs font-bold text-gray-500 uppercase tracking-wider flex justify-between mb-1">
-                                <span>Total em PIX / Outros (R$)</span>
-                            </label>
-                            <input type="number" id="input-expediente-valor-pix" step="0.01" min="0" required placeholder="0.00" class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-800">
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="input-expediente-valor-cartao" class="text-xs font-bold text-gray-500 uppercase tracking-wider flex justify-between mb-1">
+                                    <span>Total Maquininha/Cartão (R$)</span>
+                                </label>
+                                <input type="number" id="input-expediente-valor-cartao" step="0.01" min="0" required placeholder="0.00" class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-800">
+                            </div>
+                            <div>
+                                <label for="input-expediente-valor-pix" class="text-xs font-bold text-gray-500 uppercase tracking-wider flex justify-between mb-1">
+                                    <span>Total em PIX / Outros (R$)</span>
+                                </label>
+                                <input type="number" id="input-expediente-valor-pix" step="0.01" min="0" required placeholder="0.00" class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-800">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AVISO DE DISCREPÂNCIA (EXIBIDO QUANDO HÁ DIFERENÇA EM QUALQUER MEIO) -->
+                    <div id="box-aviso-discrepancia" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+                        <div class="flex items-start gap-2.5">
+                            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                            <div class="space-y-1 flex-1">
+                                <p id="texto-aviso-discrepancia" class="text-xs font-bold text-amber-900 leading-relaxed"></p>
+                                <ul id="lista-detalhes-discrepancia" class="text-[11px] font-bold text-amber-800 list-disc pl-4 space-y-0.5"></ul>
+                                <p class="text-xs font-black text-amber-900 pt-1">Deseja encerrar o expediente mesmo assim?</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap justify-end gap-2 pt-1">
+                            <button type="button" id="btn-discrepancia-nao" class="px-4 py-2 rounded-xl font-bold text-xs bg-white text-gray-700 border border-gray-200 hover:bg-gray-100 transition-all">
+                                Não (Revisar Valores)
+                            </button>
+                            <button type="button" id="btn-discrepancia-sim" class="px-4 py-2 rounded-xl font-bold text-xs bg-amber-600 text-white hover:bg-amber-700 transition-all shadow-sm">
+                                Sim (Registrar e Encerrar)
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- AVISO DE DISCREPÂNCIA (EXIBIDO QUANDO HÁ DIFERENÇA EM QUALQUER MEIO) -->
-                <div id="box-aviso-discrepancia" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
-                    <div class="flex items-start gap-2.5">
-                        <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
-                        <div class="space-y-1 flex-1">
-                            <p id="texto-aviso-discrepancia" class="text-xs font-bold text-amber-900 leading-relaxed"></p>
-                            <ul id="lista-detalhes-discrepancia" class="text-[11px] font-bold text-amber-800 list-disc pl-4 space-y-0.5"></ul>
-                            <p class="text-xs font-black text-amber-900 pt-1">Deseja encerrar o expediente mesmo assim?</p>
-                        </div>
-                    </div>
-                    <div class="flex justify-end gap-2 pt-1">
-                        <button type="button" id="btn-discrepancia-nao" class="px-4 py-2 rounded-xl font-bold text-xs bg-white text-gray-700 border border-gray-200 hover:bg-gray-100 transition-all">
-                            Não (Revisar Valores)
-                        </button>
-                        <button type="button" id="btn-discrepancia-sim" class="px-4 py-2 rounded-xl font-bold text-xs bg-amber-600 text-white hover:bg-amber-700 transition-all shadow-sm">
-                            Sim (Registrar e Encerrar)
-                        </button>
-                    </div>
-                </div>
-
-                <div id="botoes-padrao-encerrar" class="pt-4 flex justify-end gap-3">
-                    <button type="button" id="btn-cancelar-encerrar-expediente" class="px-5 py-3 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
-                    <button type="submit" id="btn-confirmar-encerrar-expediente" class="px-6 py-3 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 transition-all shadow-lg shadow-red-600/30 flex items-center gap-2">
+                <div id="botoes-padrao-encerrar" class="shrink-0 px-6 sm:px-8 py-4 border-t border-gray-100 bg-white flex flex-wrap justify-end gap-3">
+                    <button type="button" id="btn-cancelar-encerrar-expediente" class="px-5 py-2.5 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
+                    <button type="submit" id="btn-confirmar-encerrar-expediente" class="px-6 py-2.5 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 transition-all shadow-lg shadow-red-600/30 flex items-center gap-2">
                         <i data-lucide="lock" class="w-4 h-4"></i> Conferir e Encerrar
                     </button>
                 </div>
@@ -863,9 +1080,9 @@
     </div>
 
     <!-- MODAL 6: PRODUZIR LOTE (BAIXA DE INSUMOS DO ESTOQUE GERAL -> ENTRADA NO ESTOQUE DO DIA) -->
-    <div id="modal-produzir-lote" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in px-4">
-        <div class="bg-white rounded-[32px] p-8 w-full max-w-md shadow-2xl border border-gray-100 relative">
-            <div class="flex items-center gap-3 mb-4">
+    <div id="modal-produzir-lote" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in p-3 sm:p-4">
+        <div class="bg-white rounded-[28px] sm:rounded-[32px] w-full max-w-md max-h-[90dvh] flex flex-col shadow-2xl border border-gray-100 relative overflow-hidden">
+            <div class="shrink-0 px-6 sm:px-8 pt-6 pb-4 border-b border-gray-100 flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
                     <i data-lucide="chef-hat" class="w-5 h-5"></i>
                 </div>
@@ -875,32 +1092,84 @@
                 </div>
             </div>
 
-            <form id="form-produzir-lote" class="space-y-4">
-                <div>
-                    <label for="produzir-produto-select" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Produto Pronto (Estoque do Dia)</label>
-                    <select id="produzir-produto-select" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
-                        <option value="">Selecione um produto...</option>
-                    </select>
-                </div>
+            <form id="form-produzir-lote" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div class="flex-1 min-h-0 overflow-y-auto estocai-scroll px-6 sm:px-8 py-4 space-y-4">
+                    <div>
+                        <label for="produzir-produto-select" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Produto Pronto (Estoque do Dia)</label>
+                        <select id="produzir-produto-select" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-700">
+                            <option value="">Selecione um produto...</option>
+                        </select>
+                    </div>
 
-                <div>
-                    <label for="produzir-quantidade-input" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Quantidade Produzida no Lote</label>
-                    <input type="number" id="produzir-quantidade-input" step="1" min="1" value="1" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-800 text-lg">
-                </div>
+                    <div>
+                        <label for="produzir-quantidade-input" class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Quantidade Produzida no Lote</label>
+                        <input type="number" id="produzir-quantidade-input" step="1" min="1" value="1" required class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 focus:ring-2 focus:ring-orange-500 outline-none font-bold text-gray-800 text-lg">
+                    </div>
 
-                <div class="bg-orange-50/70 p-4 rounded-2xl border border-orange-100 space-y-2">
-                    <p class="text-xs font-black uppercase tracking-wider text-orange-900 flex items-center gap-1.5">
-                        <i data-lucide="layers" class="w-3.5 h-3.5 text-orange-600"></i> Baixa Prevista no Estoque Geral (Receita)
-                    </p>
-                    <div id="preview-consumo-receita" class="text-xs text-gray-600 space-y-1">
-                        <p class="text-gray-400 italic">Selecione um produto para visualizar os insumos necessários.</p>
+                    <div class="bg-orange-50/70 p-4 rounded-2xl border border-orange-100 space-y-2">
+                        <p class="text-xs font-black uppercase tracking-wider text-orange-900 flex items-center gap-1.5">
+                            <i data-lucide="layers" class="w-3.5 h-3.5 text-orange-600"></i> Baixa Prevista no Estoque Geral (Receita)
+                        </p>
+                        <div id="preview-consumo-receita" class="text-xs text-gray-600 space-y-1">
+                            <p class="text-gray-400 italic">Selecione um produto para visualizar os insumos necessários.</p>
+                        </div>
                     </div>
                 </div>
 
-                <div class="pt-4 flex justify-end gap-3">
-                    <button type="button" id="btn-cancelar-produzir-lote" class="px-5 py-3 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
-                    <button type="submit" id="btn-confirmar-produzir-lote" class="px-6 py-3 rounded-xl font-bold text-white bg-orange-600 hover:bg-orange-700 transition-all shadow-lg shadow-orange-600/30 flex items-center gap-2">
+                <div class="shrink-0 px-6 sm:px-8 py-4 border-t border-gray-100 bg-white flex flex-wrap justify-end gap-3">
+                    <button type="button" id="btn-cancelar-produzir-lote" class="px-5 py-2.5 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
+                    <button type="submit" id="btn-confirmar-produzir-lote" class="px-6 py-2.5 rounded-xl font-bold text-white bg-orange-600 hover:bg-orange-700 transition-all shadow-lg shadow-orange-600/30 flex items-center gap-2">
                         <i data-lucide="check-circle" class="w-4 h-4"></i> Confirmar Produção
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 7: FINALIZAR RESERVA (CONVERTER RESERVA EM COMPRA EFETIVA) -->
+    <div id="modal-finalizar-reserva" class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-50 flex items-center justify-center fade-in p-3 sm:p-4">
+        <div class="bg-white rounded-[28px] sm:rounded-[32px] w-full max-w-md max-h-[90dvh] flex flex-col shadow-2xl border border-gray-100 relative overflow-hidden">
+            <div class="shrink-0 px-6 sm:px-8 pt-6 pb-4 border-b border-gray-100 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="check-circle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-xl font-black text-gray-800 tracking-tight">Finalizar Reserva</h3>
+                    <p class="text-xs text-gray-400 font-medium">Converte a reserva em venda efetiva com baixa de estoque</p>
+                </div>
+            </div>
+
+            <form id="form-finalizar-reserva" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div class="flex-1 min-h-0 overflow-y-auto estocai-scroll px-6 sm:px-8 py-4 space-y-4">
+                    <input type="hidden" id="finalizar-reserva-id">
+
+                    <div id="aviso-caixa-fechado-reserva" class="hidden p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-bold text-red-700 flex items-start gap-2">
+                        <i data-lucide="alert-circle" class="w-4 h-4 text-red-500 shrink-0 mt-0.5"></i>
+                        <span>O expediente de caixa está fechado. Inicie o expediente na aba Vendas (PDV) antes de finalizar esta reserva.</span>
+                    </div>
+
+                    <div id="resumo-finalizar-reserva" class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-2 text-xs"></div>
+
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-2">Confirmar Forma de Pagamento</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" data-pagamento-reserva="PIX" class="btn-pagamento-reserva py-2.5 px-2 text-xs font-bold rounded-xl border border-orange-200 bg-orange-50 text-orange-700 flex items-center justify-center gap-1 transition-all">
+                                <i data-lucide="zap" class="w-3.5 h-3.5"></i> PIX
+                            </button>
+                            <button type="button" data-pagamento-reserva="DINHEIRO" class="btn-pagamento-reserva py-2.5 px-2 text-xs font-bold rounded-xl border border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100 flex items-center justify-center gap-1 transition-all">
+                                <i data-lucide="banknote" class="w-3.5 h-3.5"></i> Dinheiro
+                            </button>
+                            <button type="button" data-pagamento-reserva="CARTAO" class="btn-pagamento-reserva py-2.5 px-2 text-xs font-bold rounded-xl border border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100 flex items-center justify-center gap-1 transition-all">
+                                <i data-lucide="credit-card" class="w-3.5 h-3.5"></i> Cartão
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="shrink-0 px-6 sm:px-8 py-4 border-t border-gray-100 bg-white flex flex-wrap justify-end gap-3">
+                    <button type="button" id="btn-cancelar-finalizar-reserva" class="px-5 py-2.5 rounded-xl font-bold text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
+                    <button type="submit" id="btn-confirmar-finalizar-reserva" class="px-6 py-2.5 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-600/30 flex items-center gap-2">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i> Confirmar Baixa
                     </button>
                 </div>
             </form>
@@ -909,6 +1178,6 @@
 
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
-    <script type="module" src="app.js?v=20261112-3" data-estocai-controller="true"></script>
+    <script type="module" src="app.js?v=20261130-2" data-estocai-controller="true"></script>
 </body>
 </html>

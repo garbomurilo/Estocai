@@ -76,6 +76,18 @@ export const PedidosAPI = {
     criar: (dados) => apiRequest("/api/pedidos", { method: "POST", body: dados })
 };
 
+export const ReservasAPI = {
+    listar: (status = "") =>
+        apiRequest(status ? `/api/reservas?status=${encodeURIComponent(status)}` : "/api/reservas"),
+    criar: (dados) => apiRequest("/api/reservas", { method: "POST", body: dados }),
+    finalizar: (id, forma_pagamento) =>
+        apiRequest(`/api/reservas/${id}/finalizar`, {
+            method: "POST",
+            body: { forma_pagamento }
+        }),
+    cancelar: (id) => apiRequest(`/api/reservas/${id}/cancelar`, { method: "POST" })
+};
+
 export const ExpedienteAPI = {
     statusAtual: () => apiRequest("/api/expediente/atual"),
     iniciar: (valorInicial) =>
@@ -89,9 +101,12 @@ export const ConfiguracoesAPI = {
     salvarFidelidade: (dados) =>
         apiRequest("/api/configuracoes/fidelidade", { method: "PUT", body: dados }),
     obterEstoque: () => apiRequest("/api/configuracoes/estoque"),
-    salvarEstoque: (limiar_estoque_minimo) =>
+    salvarEstoque: (dados) =>
         apiRequest("/api/configuracoes/estoque", {
             method: "PUT",
-            body: { limiar_estoque_minimo }
-        })
+            body: typeof dados === "object" ? dados : { limiar_estoque_minimo: dados }
+        }),
+    obterCustosMargem: () => apiRequest("/api/configuracoes/custos-margem"),
+    salvarCustosMargem: (dados) =>
+        apiRequest("/api/configuracoes/custos-margem", { method: "PUT", body: dados })
 };

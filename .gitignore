@@ -1,0 +1,32 @@
+# Dependências
+node_modules/
+
+# Builds de produção
+dist/
+dist-ssr/
+Frontend/dist/
+frontend/dist/
+
+# Variáveis de ambiente (mantendo .env.example permitido)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Credenciais privadas do Firebase Admin SDK
+serviceAccountKey.json
+*firebase-adminsdk*.json
+*-firebase-adminsdk-*.json
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+*.local

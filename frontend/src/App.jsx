@@ -1,12 +1,6 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { LAYOUT_HTML } from "./layoutHtml";
 
-/**
- * Componente Raiz React 19 do Estocaí.
- * Preserva 100% do layout Tailwind CSS, modais e estrutura visual,
- * mantendo o DOM estável (sem desmontar ao interagir com inputs de Lote/Validade)
- * e delegando todas as operações de dados para a API REST do Express (/api/...).
- */
 export default function App() {
     const initializedRef = useRef(false);
     const hasStaticLayoutRef = useRef(

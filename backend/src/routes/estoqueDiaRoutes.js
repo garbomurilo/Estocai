@@ -14,6 +14,19 @@ router.use(authMiddleware);
 // RBAC: Apenas ADMIN (adm) e ESTOQUISTA (repositor) podem produzir lotes no Estoque do Dia
 router.use(requireRole('ADMIN', 'ESTOQUISTA'));
 
+function converterUnidadeQuantidade(quantidade, unidadeOrigem, unidadeDestino) {
+    const qtd = Number(parseFloat(quantidade || 0));
+    if (Number.isNaN(qtd)) return 0;
+    const uOrig = String(unidadeOrigem || '').trim().toLowerCase();
+    const uDest = String(unidadeDestino || '').trim().toLowerCase();
+    if (!uOrig || !uDest || uOrig === uDest) return Number(qtd.toFixed(6));
+    if (uOrig === 'g' && uDest === 'kg') return Number((qtd / 1000).toFixed(6));
+    if (uOrig === 'kg' && uDest === 'g') return Number((qtd * 1000).toFixed(6));
+    if (uOrig === 'ml' && uDest === 'l') return Number((qtd / 1000).toFixed(6));
+    if (uOrig === 'l' && uDest === 'ml') return Number((qtd * 1000).toFixed(6));
+    return Number(qtd.toFixed(6));
+}
+
 function ordenarLotesFEFO(lotesRaw) {
     if (!Array.isArray(lotesRaw)) return [];
     return lotesRaw
@@ -148,6 +161,7 @@ router.post('/produzir', async (req, res) => {
             for (const itemReceita of receita) {
                 const insumoId = String(itemReceita.insumoId || '').trim();
                 const qtdPorUnidade = Number(parseFloat(itemReceita.quantidade || 0));
+                const unidadeReceita = itemReceita.unidade ? String(itemReceita.unidade).trim() : null;
                 if (!insumoId || qtdPorUnidade <= 0) continue;
 
                 const insumoRef = produtosRef.doc(insumoId);
@@ -155,6 +169,7 @@ router.post('/produzir', async (req, res) => {
                 leiturasInsumos.push({
                     insumoId,
                     qtdPorUnidade,
+                    unidadeReceita,
                     insumoRef,
                     insumoSnap
                 });
@@ -162,7 +177,7 @@ router.post('/produzir', async (req, res) => {
 
             // 3. Validação de saldo e baixa FEFO de todos os insumos antes de qualquer escrita
             const baixasPlanejadas = [];
-            for (const { insumoId, qtdPorUnidade, insumoRef, insumoSnap } of leiturasInsumos) {
+            for (const { insumoId, qtdPorUnidade, unidadeReceita, insumoRef, insumoSnap } of leiturasInsumos) {
                 if (!insumoSnap.exists) {
                     throw new Error(`Insumo da receita (ID: ${insumoId}) não foi encontrado no Estoque Geral.`);
                 }
@@ -170,7 +185,8 @@ router.post('/produzir', async (req, res) => {
                 const insumoNormalizado = normalizarLotesInsumo(insumoSnap.data());
                 const lotesOrdenados = ordenarLotesFEFO(insumoNormalizado.lotes);
                 const estoqueInsumoAtual = somarEstoqueLotes(lotesOrdenados);
-                const consumoTotal = Number((qtdPorUnidade * quantidadeLote).toFixed(4));
+                const qtdConvertidaPorUnidade = converterUnidadeQuantidade(qtdPorUnidade, unidadeReceita || insumoNormalizado.unidade, insumoNormalizado.unidade);
+                const consumoTotal = Number((qtdConvertidaPorUnidade * quantidadeLote).toFixed(4));
 
                 if (estoqueInsumoAtual < consumoTotal) {
                     throw new Error(

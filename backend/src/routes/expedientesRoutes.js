@@ -82,7 +82,7 @@ async function obterExpedienteAberto(tenantId) {
         .collection('tenants')
         .doc(tenantId)
         .collection('expedientes')
-        .where('status', '==', 'aberto')
+        .where('status', 'in', ['aberto', 'ABERTO'])
         .get();
 
     if (snapshot.empty) return null;

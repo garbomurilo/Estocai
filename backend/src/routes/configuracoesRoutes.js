@@ -129,8 +129,46 @@ router.put('/fidelidade', requireRole('ADMIN'), async (req, res) => {
 });
 
 /**
+ * Helper: normaliza configurações de limiar de estoque por rotatividade + fallback global legado
+ */
+function normalizarConfigEstoque(data = {}) {
+    const legado = Number(parseFloat(data.limiar_estoque_minimo ?? data.config_estoque?.limiar_global_legado ?? 0));
+    const limiarGlobal = Number.isNaN(legado) || legado < 0 ? 0 : legado;
+
+    const cfg = data.config_estoque || {};
+    const altaRaw = cfg.limiar_alta_rotatividade !== undefined ? parseFloat(cfg.limiar_alta_rotatividade) : limiarGlobal;
+    const baixaRaw = cfg.limiar_baixa_rotatividade !== undefined ? parseFloat(cfg.limiar_baixa_rotatividade) : limiarGlobal;
+
+    return {
+        limiar_estoque_minimo: limiarGlobal,
+        limiar_global_legado: limiarGlobal,
+        limiar_alta_rotatividade: Number.isNaN(altaRaw) || altaRaw < 0 ? limiarGlobal : Number(altaRaw),
+        limiar_baixa_rotatividade: Number.isNaN(baixaRaw) || baixaRaw < 0 ? limiarGlobal : Number(baixaRaw)
+    };
+}
+
+/**
+ * Helper: normaliza configurações de custos e margem de lucro padrão do tenant
+ */
+function normalizarConfigCustosMargem(data = {}) {
+    const cfg = data.config_custos_margem || {};
+    const margemRaw = cfg.margem_lucro_padrao_percent !== undefined
+        ? parseFloat(cfg.margem_lucro_padrao_percent)
+        : 50;
+    const margemPadrao = Number.isNaN(margemRaw) || margemRaw < 0 ? 50 : Number(margemRaw.toFixed(2));
+    const modoRaw = String(cfg.modo_calculo_margem || 'markup').trim().toLowerCase();
+    const modoCalculo = modoRaw === 'margem_venda' ? 'margem_venda' : 'markup';
+
+    return {
+        margem_lucro_padrao_percent: margemPadrao,
+        modo_calculo_margem: modoCalculo
+    };
+}
+
+/**
  * GET /api/configuracoes/estoque
- * Retorna o limiar_estoque_minimo do tenant (permitido para ADMIN, ESTOQUISTA e CAIXA)
+ * Retorna os limiares de estoque mínimo (alta rotatividade, baixa rotatividade e global legado)
+ * Permitido para ADMIN, ESTOQUISTA e CAIXA
  */
 router.get('/estoque', requireRole('ADMIN', 'ESTOQUISTA', 'CAIXA'), async (req, res) => {
     try {
@@ -139,14 +177,11 @@ router.get('/estoque', requireRole('ADMIN', 'ESTOQUISTA', 'CAIXA'), async (req, 
         const tenantSnap = await tenantRef.get();
 
         if (!tenantSnap.exists) {
-            return res.json({ limiar_estoque_minimo: 0 });
+            return res.json(normalizarConfigEstoque({}));
         }
 
         const data = tenantSnap.data() || {};
-        const limiar = Number(parseFloat(data.limiar_estoque_minimo ?? 0));
-        return res.json({
-            limiar_estoque_minimo: Number.isNaN(limiar) ? 0 : limiar
-        });
+        return res.json(normalizarConfigEstoque(data));
     } catch (error) {
         console.error('[GET /api/configuracoes/estoque] Erro:', error);
         return res.status(500).json({ error: 'Erro ao buscar configuração de limiar de estoque.' });
@@ -155,19 +190,42 @@ router.get('/estoque', requireRole('ADMIN', 'ESTOQUISTA', 'CAIXA'), async (req, 
 
 /**
  * PUT /api/configuracoes/estoque
- * Exclusivo para ADMIN (adm): Atualiza o limiar_estoque_minimo em /tenants/{tenantId}
+ * Exclusivo para ADMIN (adm): Atualiza limiares por rotatividade (alta/baixa) e fallback global legado
  */
 router.put('/estoque', requireRole('ADMIN'), async (req, res) => {
     try {
         const tenantId = req.tenantId;
-        const limiar_estoque_minimo = Number(parseFloat(req.body.limiar_estoque_minimo));
-
-        if (Number.isNaN(limiar_estoque_minimo) || limiar_estoque_minimo < 0) {
-            return res.status(400).json({ error: 'O limiar de estoque mínimo deve ser um número maior ou igual a zero.' });
-        }
-
         const tenantRef = admin.firestore().collection('tenants').doc(tenantId);
         const tenantSnap = await tenantRef.get();
+        const atual = tenantSnap.exists ? (tenantSnap.data() || {}) : {};
+        const normAtual = normalizarConfigEstoque(atual);
+
+        const limiarGlobalRaw = req.body.limiar_estoque_minimo !== undefined
+            ? parseFloat(req.body.limiar_estoque_minimo)
+            : (req.body.limiar_global_legado !== undefined ? parseFloat(req.body.limiar_global_legado) : normAtual.limiar_estoque_minimo);
+        const limiarAltaRaw = req.body.limiar_alta_rotatividade !== undefined
+            ? parseFloat(req.body.limiar_alta_rotatividade)
+            : normAtual.limiar_alta_rotatividade;
+        const limiarBaixaRaw = req.body.limiar_baixa_rotatividade !== undefined
+            ? parseFloat(req.body.limiar_baixa_rotatividade)
+            : normAtual.limiar_baixa_rotatividade;
+
+        if (Number.isNaN(limiarGlobalRaw) || limiarGlobalRaw < 0) {
+            return res.status(400).json({ error: 'O limiar global legado deve ser um número maior ou igual a zero.' });
+        }
+        if (Number.isNaN(limiarAltaRaw) || limiarAltaRaw < 0) {
+            return res.status(400).json({ error: 'O limiar para Alta Rotatividade deve ser um número maior ou igual a zero.' });
+        }
+        if (Number.isNaN(limiarBaixaRaw) || limiarBaixaRaw < 0) {
+            return res.status(400).json({ error: 'O limiar para Baixa Rotatividade deve ser um número maior ou igual a zero.' });
+        }
+
+        const limiar_estoque_minimo = Number(limiarGlobalRaw);
+        const config_estoque = {
+            limiar_alta_rotatividade: Number(limiarAltaRaw),
+            limiar_baixa_rotatividade: Number(limiarBaixaRaw),
+            limiar_global_legado: limiar_estoque_minimo
+        };
 
         if (!tenantSnap.exists) {
             await tenantRef.set({
@@ -175,6 +233,7 @@ router.put('/estoque', requireRole('ADMIN'), async (req, res) => {
                 ativo: true,
                 criadoEm: admin.firestore.FieldValue.serverTimestamp(),
                 limiar_estoque_minimo,
+                config_estoque,
                 config_fidelidade: {
                     meta_compras_premio: 10,
                     valor_minimo_ponto: 0.0,
@@ -184,14 +243,93 @@ router.put('/estoque', requireRole('ADMIN'), async (req, res) => {
             });
         } else {
             await admin.firestore().collection('tenants').doc(tenantId).update({
-                limiar_estoque_minimo
+                limiar_estoque_minimo,
+                config_estoque
             });
         }
 
-        return res.json({ limiar_estoque_minimo });
+        return res.json({
+            limiar_estoque_minimo,
+            ...config_estoque
+        });
     } catch (error) {
         console.error('[PUT /api/configuracoes/estoque] Erro:', error);
-        return res.status(500).json({ error: 'Erro ao atualizar limiar de estoque mínimo.' });
+        return res.status(500).json({ error: 'Erro ao atualizar limiares de estoque mínimo.' });
+    }
+});
+
+/**
+ * GET /api/configuracoes/custos-margem
+ * Retorna parâmetros administrativos de custo e margem de lucro padrão
+ * Permitido para ADMIN, ESTOQUISTA e CAIXA (somente leitura para não-ADMIN)
+ */
+router.get('/custos-margem', requireRole('ADMIN', 'ESTOQUISTA', 'CAIXA'), async (req, res) => {
+    try {
+        const tenantId = req.tenantId;
+        const tenantRef = admin.firestore().collection('tenants').doc(tenantId);
+        const tenantSnap = await tenantRef.get();
+
+        if (!tenantSnap.exists) {
+            return res.json(normalizarConfigCustosMargem({}));
+        }
+
+        return res.json(normalizarConfigCustosMargem(tenantSnap.data() || {}));
+    } catch (error) {
+        console.error('[GET /api/configuracoes/custos-margem] Erro:', error);
+        return res.status(500).json({ error: 'Erro ao buscar parâmetros de custo e margem.' });
+    }
+});
+
+/**
+ * PUT /api/configuracoes/custos-margem
+ * Exclusivo para ADMIN (adm): Atualiza margem padrão (%) e método de cálculo de margem
+ */
+router.put('/custos-margem', requireRole('ADMIN'), async (req, res) => {
+    try {
+        const tenantId = req.tenantId;
+        const margemRaw = parseFloat(req.body.margem_lucro_padrao_percent);
+        const modoRaw = String(req.body.modo_calculo_margem || 'markup').trim().toLowerCase();
+        const modo_calculo_margem = modoRaw === 'margem_venda' ? 'margem_venda' : 'markup';
+
+        if (Number.isNaN(margemRaw) || margemRaw < 0) {
+            return res.status(400).json({ error: 'A margem de lucro padrão deve ser um percentual maior ou igual a 0%.' });
+        }
+        if (modo_calculo_margem === 'margem_venda' && margemRaw >= 100) {
+            return res.status(400).json({ error: 'No modo Margem sobre Preço de Venda, o percentual deve ser menor que 100%.' });
+        }
+
+        const config_custos_margem = {
+            margem_lucro_padrao_percent: Number(margemRaw.toFixed(2)),
+            modo_calculo_margem
+        };
+
+        const tenantRef = admin.firestore().collection('tenants').doc(tenantId);
+        const tenantSnap = await tenantRef.get();
+
+        if (!tenantSnap.exists) {
+            await tenantRef.set({
+                nomeFantasia: 'Estocaí Comércio',
+                ativo: true,
+                criadoEm: admin.firestore.FieldValue.serverTimestamp(),
+                limiar_estoque_minimo: 0,
+                config_custos_margem,
+                config_fidelidade: {
+                    meta_compras_premio: 10,
+                    valor_minimo_ponto: 0.0,
+                    descricao_premio: 'Prêmio Fidelidade',
+                    ativo: true
+                }
+            });
+        } else {
+            await admin.firestore().collection('tenants').doc(tenantId).update({
+                config_custos_margem
+            });
+        }
+
+        return res.json(config_custos_margem);
+    } catch (error) {
+        console.error('[PUT /api/configuracoes/custos-margem] Erro:', error);
+        return res.status(500).json({ error: 'Erro ao atualizar parâmetros de custo e margem.' });
     }
 });
 

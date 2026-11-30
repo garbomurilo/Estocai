@@ -18,17 +18,192 @@ function getProdutosCollection(tenantId) {
 }
 
 /**
- * Obtém o limiar_estoque_minimo configurado no documento do tenant (/tenants/{tenantId})
+ * Obtém as configurações de estoque (rotatividade + global legado) e de custos/margem do tenant
  */
-async function obterLimiarEstoqueTenant(tenantId) {
+async function obterConfigsTenant(tenantId) {
+    const padrao = {
+        configEstoque: {
+            limiar_estoque_minimo: 0,
+            limiar_global_legado: 0,
+            limiar_alta_rotatividade: 0,
+            limiar_baixa_rotatividade: 0
+        },
+        configCustosMargem: {
+            margem_lucro_padrao_percent: 50,
+            modo_calculo_margem: 'markup'
+        }
+    };
     try {
         const tenantSnap = await db.collection('tenants').doc(String(tenantId)).get();
-        if (!tenantSnap.exists) return 0;
-        const limiar = Number(parseFloat(tenantSnap.data()?.limiar_estoque_minimo ?? 0));
-        return Number.isNaN(limiar) ? 0 : limiar;
+        if (!tenantSnap.exists) return padrao;
+        const data = tenantSnap.data() || {};
+
+        const legadoRaw = parseFloat(data.limiar_estoque_minimo ?? data.config_estoque?.limiar_global_legado ?? 0);
+        const limiarGlobal = Number.isNaN(legadoRaw) || legadoRaw < 0 ? 0 : Number(legadoRaw);
+        const cfgEst = data.config_estoque || {};
+        const altaRaw = cfgEst.limiar_alta_rotatividade !== undefined ? parseFloat(cfgEst.limiar_alta_rotatividade) : limiarGlobal;
+        const baixaRaw = cfgEst.limiar_baixa_rotatividade !== undefined ? parseFloat(cfgEst.limiar_baixa_rotatividade) : limiarGlobal;
+
+        const cfgMargem = data.config_custos_margem || {};
+        const margemRaw = cfgMargem.margem_lucro_padrao_percent !== undefined ? parseFloat(cfgMargem.margem_lucro_padrao_percent) : 50;
+        const modoRaw = String(cfgMargem.modo_calculo_margem || 'markup').trim().toLowerCase();
+
+        return {
+            configEstoque: {
+                limiar_estoque_minimo: limiarGlobal,
+                limiar_global_legado: limiarGlobal,
+                limiar_alta_rotatividade: Number.isNaN(altaRaw) || altaRaw < 0 ? limiarGlobal : Number(altaRaw),
+                limiar_baixa_rotatividade: Number.isNaN(baixaRaw) || baixaRaw < 0 ? limiarGlobal : Number(baixaRaw)
+            },
+            configCustosMargem: {
+                margem_lucro_padrao_percent: Number.isNaN(margemRaw) || margemRaw < 0 ? 50 : Number(margemRaw.toFixed(2)),
+                modo_calculo_margem: modoRaw === 'margem_venda' ? 'margem_venda' : 'markup'
+            }
+        };
     } catch (_) {
-        return 0;
+        return padrao;
     }
+}
+
+/**
+ * Converte quantidade entre unidades compatíveis (kg <-> g, L <-> ml).
+ * Mantém o valor original se as unidades forem iguais ou não houver conversão direta.
+ */
+function converterUnidadeQuantidade(quantidade, unidadeOrigem, unidadeDestino) {
+    const qtd = Number(parseFloat(quantidade || 0));
+    if (Number.isNaN(qtd)) return 0;
+    const uOrig = String(unidadeOrigem || '').trim().toLowerCase();
+    const uDest = String(unidadeDestino || '').trim().toLowerCase();
+    if (!uOrig || !uDest || uOrig === uDest) return Number(qtd.toFixed(6));
+
+    if (uOrig === 'g' && uDest === 'kg') return Number((qtd / 1000).toFixed(6));
+    if (uOrig === 'kg' && uDest === 'g') return Number((qtd * 1000).toFixed(6));
+    if (uOrig === 'ml' && uDest === 'l') return Number((qtd / 1000).toFixed(6));
+    if (uOrig === 'l' && uDest === 'ml') return Number((qtd * 1000).toFixed(6));
+    return Number(qtd.toFixed(6));
+}
+
+/**
+ * Normaliza a classificação de rotatividade ('alta' | 'baixa' | null)
+ */
+function normalizarRotatividade(valor) {
+    const v = String(valor || '').trim().toLowerCase();
+    if (v === 'alta') return 'alta';
+    if (v === 'baixa') return 'baixa';
+    return null;
+}
+
+/**
+ * Normaliza estoque mínimo individual opcional (number >= 0 ou null)
+ */
+function normalizarEstoqueMinimoIndividual(valor) {
+    if (valor === undefined || valor === null || valor === '') return null;
+    const num = parseFloat(valor);
+    if (Number.isNaN(num) || num < 0) return null;
+    return Number(num);
+}
+
+/**
+ * Regra de precedência do alerta de estoque mínimo:
+ * 1. Estoque mínimo individual do produto (estoque_minimo)
+ * 2. Padrão configurado pelo ADMIN para a rotatividade do produto ('alta' ou 'baixa')
+ * 3. Limiar global legado (limiar_estoque_minimo)
+ */
+function calcularLimiarEfetivoProduto(produto, configEstoque) {
+    const individual = normalizarEstoqueMinimoIndividual(produto?.estoque_minimo);
+    if (individual !== null) {
+        return { limiar: individual, origem: 'PRODUTO' };
+    }
+    const rot = normalizarRotatividade(produto?.rotatividade);
+    if (rot === 'alta') {
+        return { limiar: Number(configEstoque?.limiar_alta_rotatividade ?? 0), origem: 'ALTA_ROTATIVIDADE' };
+    }
+    if (rot === 'baixa') {
+        return { limiar: Number(configEstoque?.limiar_baixa_rotatividade ?? 0), origem: 'BAIXA_ROTATIVIDADE' };
+    }
+    return { limiar: Number(configEstoque?.limiar_estoque_minimo ?? 0), origem: 'GLOBAL_LEGADO' };
+}
+
+/**
+ * Obtém o preço de custo unitário de um insumo (compatível com registros legados que usavam `preco`)
+ */
+function obterPrecoCustoInsumo(insumo) {
+    if (!insumo) return null;
+    if (insumo.preco_custo !== undefined && insumo.preco_custo !== null && insumo.preco_custo !== '') {
+        const val = parseFloat(insumo.preco_custo);
+        return (!Number.isNaN(val) && val > 0) ? Number(val.toFixed(4)) : null;
+    }
+    if (insumo.tipo_estoque === 'GERAL' && insumo.preco !== undefined && insumo.preco !== null) {
+        const val = parseFloat(insumo.preco);
+        return (!Number.isNaN(val) && val > 0) ? Number(val.toFixed(4)) : null;
+    }
+    return null;
+}
+
+/**
+ * Calcula custo de produção de 1 unidade, lucro, margem e preço sugerido para um item do Estoque Diário
+ */
+function calcularCustosEMargemDia(produto, mapaInsumos, configCustosMargem) {
+    if (!produto || produto.tipo_estoque !== 'DIA') {
+        return {};
+    }
+
+    const receita = Array.isArray(produto.receita) ? produto.receita : [];
+    let custoUnitario = 0;
+    const insumosSemCusto = [];
+
+    if (receita.length > 0 && mapaInsumos) {
+        for (const item of receita) {
+            const ins = mapaInsumos.get(item.insumoId);
+            if (!ins) continue;
+            const precoCusto = obterPrecoCustoInsumo(ins);
+            if (precoCusto === null) {
+                insumosSemCusto.push(ins.nome || item.insumoId);
+                continue;
+            }
+            const qtdConvertida = converterUnidadeQuantidade(item.quantidade, item.unidade || ins.unidade, ins.unidade);
+            custoUnitario += qtdConvertida * precoCusto;
+        }
+    } else if (produto.custo_producao_unitario !== undefined && produto.custo_producao_unitario !== null) {
+        const salvo = parseFloat(produto.custo_producao_unitario);
+        if (!Number.isNaN(salvo) && salvo >= 0) custoUnitario = salvo;
+    }
+
+    custoUnitario = Number(custoUnitario.toFixed(2));
+    const margemPadrao = Number(configCustosMargem?.margem_lucro_padrao_percent ?? 50);
+    const modo = configCustosMargem?.modo_calculo_margem === 'margem_venda' ? 'margem_venda' : 'markup';
+    const precoVenda = Number(parseFloat(produto.preco ?? 0));
+
+    let precoSugerido = 0;
+    if (custoUnitario > 0) {
+        if (modo === 'margem_venda' && margemPadrao < 100) {
+            precoSugerido = Number((custoUnitario / (1 - margemPadrao / 100)).toFixed(2));
+        } else {
+            precoSugerido = Number((custoUnitario * (1 + margemPadrao / 100)).toFixed(2));
+        }
+    }
+
+    let lucroUnitario = 0;
+    let margemCalculada = produto.margem_lucro_percent !== undefined && produto.margem_lucro_percent !== null
+        ? Number(parseFloat(produto.margem_lucro_percent).toFixed(2))
+        : null;
+
+    if (custoUnitario > 0) {
+        lucroUnitario = Number((precoVenda - custoUnitario).toFixed(2));
+        if (modo === 'margem_venda') {
+            margemCalculada = precoVenda > 0 ? Number((((precoVenda - custoUnitario) / precoVenda) * 100).toFixed(2)) : 0;
+        } else {
+            margemCalculada = Number((((precoVenda - custoUnitario) / custoUnitario) * 100).toFixed(2));
+        }
+    }
+
+    return {
+        custo_producao_unitario: custoUnitario,
+        lucro_unitario: lucroUnitario,
+        margem_lucro_percent: margemCalculada,
+        preco_sugerido: precoSugerido,
+        insumos_sem_custo: insumosSemCusto
+    };
 }
 
 /**
@@ -150,20 +325,48 @@ function aplicarBaixaFEFO(lotesOrdenados, consumoTotal) {
 }
 
 /**
- * Enriquecimento do produto com o cálculo do alerta de limiar de reestoque e lotes FEFO no backend
+ * Enriquecimento do produto com cálculo do alerta por precedência (produto > rotatividade > global legado),
+ * lotes FEFO, estoqueReservado/estoqueDisponivel (standby) e custos/margem.
  */
-function anexarAlertaReestoque(produtoRaw, limiarMinimo) {
+function anexarAlertaReestoque(produtoRaw, configEstoque, configCustosMargem = null, mapaInsumos = null) {
     const produto = normalizarLotesInsumo(produtoRaw);
     const qtd = Number(parseFloat(produto.estoque ?? 0));
-    const precisaReestoque = qtd <= limiarMinimo;
-    return {
+    const estoqueReservado = Math.max(0, Number(parseFloat(produto.estoqueReservado ?? 0)));
+    const estoqueDisponivel = Number(Math.max(0, qtd - estoqueReservado).toFixed(4));
+
+    const cfgEst = typeof configEstoque === 'number'
+        ? {
+            limiar_estoque_minimo: configEstoque,
+            limiar_alta_rotatividade: configEstoque,
+            limiar_baixa_rotatividade: configEstoque
+        }
+        : (configEstoque || { limiar_estoque_minimo: 0, limiar_alta_rotatividade: 0, limiar_baixa_rotatividade: 0 });
+
+    const { limiar: limiarEfetivo, origem: limiarOrigem } = calcularLimiarEfetivoProduto(produto, cfgEst);
+    const precisaReestoque = qtd <= limiarEfetivo;
+
+    const enriquecido = {
         ...produto,
-        limiar_estoque_minimo: limiarMinimo,
+        rotatividade: normalizarRotatividade(produto.rotatividade),
+        estoque_minimo: normalizarEstoqueMinimoIndividual(produto.estoque_minimo),
+        estoqueReservado,
+        estoqueDisponivel,
+        limiar_estoque_minimo: limiarEfetivo,
+        limiar_origem: limiarOrigem,
         precisa_reestoque: precisaReestoque,
         alerta_reestoque: precisaReestoque
             ? (qtd === 0 ? 'ESGOTADO' : 'REESTOQUE_NECESSARIO')
             : null
     };
+
+    if (produto.tipo_estoque === 'GERAL') {
+        enriquecido.preco_custo = obterPrecoCustoInsumo(produto);
+    } else if (produto.tipo_estoque === 'DIA') {
+        const resumoCustos = calcularCustosEMargemDia(produto, mapaInsumos, configCustosMargem);
+        Object.assign(enriquecido, resumoCustos);
+    }
+
+    return enriquecido;
 }
 
 /**
@@ -199,17 +402,28 @@ router.use(authMiddleware);
 /**
  * GET /api/produtos
  * Lista todos os produtos em /tenants/${req.tenantId}/produtos
- * Calcula no servidor o alerta de limiar de reestoque (precisa_reestoque, limiar_estoque_minimo).
+ * Calcula no servidor alerta por precedência (individual > rotatividade > global legado),
+ * custos unitários/margem e saldo disponível (estoque - estoqueReservado).
  * Permitido para ADMIN ('adm'), ESTOQUISTA ('repositor') e CAIXA ('caixa').
  */
 router.get('/', verificarRole(['adm', 'repositor', 'caixa']), async (req, res) => {
     try {
-        const limiarMinimo = await obterLimiarEstoqueTenant(req.tenantId);
+        const { configEstoque, configCustosMargem } = await obterConfigsTenant(req.tenantId);
         const snapshot = await getProdutosCollection(req.tenantId).get();
-        const produtos = [];
+        const docsBrutos = [];
+        const mapaInsumos = new Map();
+
         snapshot.forEach(doc => {
-            produtos.push(anexarAlertaReestoque({ id: doc.id, ...doc.data() }, limiarMinimo));
+            const item = { id: doc.id, ...doc.data() };
+            docsBrutos.push(item);
+            if (item.tipo_estoque === 'GERAL') {
+                mapaInsumos.set(doc.id, item);
+            }
         });
+
+        const produtos = docsBrutos.map(item =>
+            anexarAlertaReestoque(item, configEstoque, configCustosMargem, mapaInsumos)
+        );
         return res.json(produtos);
     } catch (error) {
         console.error('[GET /api/produtos] Erro:', error);
@@ -220,9 +434,9 @@ router.get('/', verificarRole(['adm', 'repositor', 'caixa']), async (req, res) =
 /**
  * POST /api/produtos/produzir
  * Realiza a produção de lote em Transação ACID no Firestore (db.runTransaction):
- * 1. Multiplica a quantidade de cada insumo na receita pela quantidade do lote produzido.
+ * 1. Multiplica a quantidade de cada insumo na receita (com conversão de unidade) pela quantidade do lote.
  * 2. Verifica saldo suficiente no Estoque Geral (GERAL); aborta com HTTP 400 se insuficiente.
- * 3. Dá baixa (subtrai) no Estoque Geral e dá entrada (soma) no Estoque do Dia (DIA).
+ * 3. Dá baixa por FEFO no Estoque Geral e dá entrada (soma) no Estoque do Dia (DIA).
  * 4. Calcula e retorna o status de alerta de reestoque atualizado.
  * RBAC: Exclusivo para 'adm' e 'repositor' (bloqueia 'caixa' com 403).
  */
@@ -244,7 +458,7 @@ router.post('/produzir', verificarRole(['adm', 'repositor']), async (req, res) =
     }
 
     try {
-        const limiarMinimo = await obterLimiarEstoqueTenant(tenantId);
+        const { configEstoque } = await obterConfigsTenant(tenantId);
 
         const resultado = await db.runTransaction(async (transaction) => {
             const produtosRef = getProdutosCollection(tenantId);
@@ -268,16 +482,17 @@ router.post('/produzir', verificarRole(['adm', 'repositor']), async (req, res) =
             for (const itemReceita of receita) {
                 const insumoId = String(itemReceita.insumoId || '').trim();
                 const qtdPorUnidade = Number(parseFloat(itemReceita.quantidade || 0));
+                const unidadeReceita = itemReceita.unidade ? String(itemReceita.unidade).trim() : null;
                 if (!insumoId || qtdPorUnidade <= 0) continue;
 
                 const insumoRef = produtosRef.doc(insumoId);
                 const insumoSnap = await transaction.get(insumoRef);
-                leiturasInsumos.push({ insumoId, qtdPorUnidade, insumoRef, insumoSnap });
+                leiturasInsumos.push({ insumoId, qtdPorUnidade, unidadeReceita, insumoRef, insumoSnap });
             }
 
             // 3. Validação de saldo e cálculo de baixa FEFO de todos os insumos antes de qualquer escrita
             const baixasPlanejadas = [];
-            for (const { insumoId, qtdPorUnidade, insumoRef, insumoSnap } of leiturasInsumos) {
+            for (const { insumoId, qtdPorUnidade, unidadeReceita, insumoRef, insumoSnap } of leiturasInsumos) {
                 if (!insumoSnap.exists) {
                     throw new Error(`Insumo da receita (ID: ${insumoId}) não foi encontrado no Estoque Geral.`);
                 }
@@ -285,7 +500,8 @@ router.post('/produzir', verificarRole(['adm', 'repositor']), async (req, res) =
                 const insumoNormalizado = normalizarLotesInsumo(insumoSnap.data());
                 const lotesOrdenados = ordenarLotesFEFO(insumoNormalizado.lotes);
                 const estoqueInsumoAtual = somarEstoqueLotes(lotesOrdenados);
-                const consumoTotal = Number((qtdPorUnidade * quantidadeLote).toFixed(4));
+                const qtdConvertida = converterUnidadeQuantidade(qtdPorUnidade, unidadeReceita || insumoNormalizado.unidade, insumoNormalizado.unidade);
+                const consumoTotal = Number((qtdConvertida * quantidadeLote).toFixed(4));
 
                 if (estoqueInsumoAtual < consumoTotal) {
                     throw new Error(
@@ -296,6 +512,7 @@ router.post('/produzir', verificarRole(['adm', 'repositor']), async (req, res) =
                 }
 
                 const { lotesRestantes, lotesAbatidos, estoqueNovo } = aplicarBaixaFEFO(lotesOrdenados, consumoTotal);
+                const { limiar: limiarInsumo } = calcularLimiarEfetivoProduto(insumoNormalizado, configEstoque);
 
                 baixasPlanejadas.push({
                     insumoId,
@@ -307,7 +524,7 @@ router.post('/produzir', verificarRole(['adm', 'repositor']), async (req, res) =
                     estoqueNovo,
                     lotesRestantes,
                     lotesAbatidos,
-                    precisa_reestoque: estoqueNovo <= limiarMinimo
+                    precisa_reestoque: estoqueNovo <= limiarInsumo
                 });
             }
 
@@ -321,6 +538,7 @@ router.post('/produzir', verificarRole(['adm', 'repositor']), async (req, res) =
 
             const estoqueDiaAnterior = Number(parseFloat(prodProntoData.estoque || 0));
             const estoqueDiaNovo = Number((estoqueDiaAnterior + quantidadeLote).toFixed(4));
+            const { limiar: limiarProdDia } = calcularLimiarEfetivoProduto(prodProntoData, configEstoque);
 
             transaction.update(prodProntoRef, {
                 estoque: estoqueDiaNovo,
@@ -333,8 +551,8 @@ router.post('/produzir', verificarRole(['adm', 'repositor']), async (req, res) =
                 quantidadeProduzida: quantidadeLote,
                 estoqueDiaAnterior,
                 estoqueDiaNovo,
-                precisa_reestoque: estoqueDiaNovo <= limiarMinimo,
-                limiar_estoque_minimo: limiarMinimo,
+                precisa_reestoque: estoqueDiaNovo <= limiarProdDia,
+                limiar_estoque_minimo: limiarProdDia,
                 insumosConsumidos: baixasPlanejadas.map(b => ({
                     insumoId: b.insumoId,
                     nome: b.nome,
@@ -367,12 +585,24 @@ router.post('/produzir', verificarRole(['adm', 'repositor']), async (req, res) =
  */
 router.get('/:id', verificarRole(['adm', 'repositor', 'caixa']), async (req, res) => {
     try {
-        const limiarMinimo = await obterLimiarEstoqueTenant(req.tenantId);
-        const docSnap = await getProdutosCollection(req.tenantId).doc(req.params.id).get();
+        const { configEstoque, configCustosMargem } = await obterConfigsTenant(req.tenantId);
+        const produtosRef = getProdutosCollection(req.tenantId);
+        const docSnap = await produtosRef.doc(req.params.id).get();
         if (!docSnap.exists) {
             return res.status(404).json({ error: 'Produto não encontrado.' });
         }
-        return res.json(anexarAlertaReestoque({ id: docSnap.id, ...docSnap.data() }, limiarMinimo));
+        const data = { id: docSnap.id, ...docSnap.data() };
+        let mapaInsumos = null;
+        if (data.tipo_estoque === 'DIA' && Array.isArray(data.receita) && data.receita.length > 0) {
+            const snapTodos = await produtosRef.get();
+            mapaInsumos = new Map();
+            snapTodos.forEach(d => {
+                if (d.data()?.tipo_estoque === 'GERAL') {
+                    mapaInsumos.set(d.id, { id: d.id, ...d.data() });
+                }
+            });
+        }
+        return res.json(anexarAlertaReestoque(data, configEstoque, configCustosMargem, mapaInsumos));
     } catch (error) {
         console.error('[GET /api/produtos/:id] Erro:', error);
         return res.status(500).json({ error: 'Erro ao buscar produto.' });
@@ -381,7 +611,7 @@ router.get('/:id', verificarRole(['adm', 'repositor', 'caixa']), async (req, res
 
 /**
  * Sanitiza e valida o array de ficha técnica (receita) de um Produto Pronto (DIA)
- * Formato: [{ insumoId: "id_do_produto_estoque_geral", quantidade: number }]
+ * Formato: [{ insumoId: "id_do_produto_estoque_geral", quantidade: number, unidade?: string }]
  */
 function sanitizarReceita(receitaRaw, tipo_estoque) {
     if (tipo_estoque !== 'DIA' || !Array.isArray(receitaRaw)) {
@@ -392,26 +622,43 @@ function sanitizarReceita(receitaRaw, tipo_estoque) {
         if (!item || typeof item !== 'object') continue;
         const insumoId = String(item.insumoId || '').trim();
         const quantidade = Number(parseFloat(item.quantidade));
+        const unidade = item.unidade ? String(item.unidade).trim() : '';
         if (!insumoId || Number.isNaN(quantidade) || quantidade <= 0) continue;
 
-        if (mapa.has(insumoId)) {
-            const anterior = mapa.get(insumoId);
+        const chave = `${insumoId}::${unidade.toLowerCase()}`;
+        if (mapa.has(chave)) {
+            const anterior = mapa.get(chave);
             anterior.quantidade = Number((anterior.quantidade + quantidade).toFixed(4));
         } else {
-            mapa.set(insumoId, {
+            const registro = {
                 insumoId,
                 quantidade: Number(quantidade.toFixed(4))
-            });
+            };
+            if (unidade) registro.unidade = unidade;
+            mapa.set(chave, registro);
         }
     }
     return Array.from(mapa.values());
 }
 
 /**
+ * Carrega mapa de insumos do Estoque Geral para cálculo de custo de receita no servidor
+ */
+async function carregarMapaInsumosGerais(produtosRef) {
+    const snap = await produtosRef.get();
+    const mapa = new Map();
+    snap.forEach(doc => {
+        const d = doc.data();
+        if (d && d.tipo_estoque === 'GERAL') {
+            mapa.set(doc.id, { id: doc.id, ...d });
+        }
+    });
+    return mapa;
+}
+
+/**
  * POST /api/produtos
  * RBAC: Exclusivo para 'adm' e 'repositor'. Bloqueia 'caixa' com Erro 403.
- * Para itens do Estoque Geral ('GERAL'), suporta entrada de lotes (numeroLote, validade, quantidade)
- * mantendo o array `lotes` ordenado por FEFO (validade mais próxima primeiro) e `estoque` como a soma dos lotes.
  */
 router.post('/', verificarRole(['adm', 'repositor']), async (req, res) => {
     try {
@@ -421,21 +668,29 @@ router.post('/', verificarRole(['adm', 'repositor']), async (req, res) => {
         const tipoRaw = String(req.body.tipo_estoque || req.body.destinoEstoque || 'DIA').trim().toUpperCase();
         const tipo_estoque = ['GERAL', 'ESTOQUE_GERAL', 'MATERIA_PRIMA'].includes(tipoRaw) ? 'GERAL' : 'DIA';
         const ativo = req.body.ativo !== undefined ? Boolean(req.body.ativo) : true;
+        const rotatividade = normalizarRotatividade(req.body.rotatividade);
+        const estoque_minimo = normalizarEstoqueMinimoIndividual(req.body.estoque_minimo);
 
-        const preco = parseFloat(req.body.preco ?? 0);
+        const precoInput = req.body.preco !== undefined && req.body.preco !== '' ? parseFloat(req.body.preco) : 0;
+        const precoCustoInput = req.body.preco_custo !== undefined && req.body.preco_custo !== ''
+            ? parseFloat(req.body.preco_custo)
+            : (tipo_estoque === 'GERAL' && req.body.preco !== undefined && req.body.preco !== '' ? parseFloat(req.body.preco) : null);
         const estoque = parseFloat(req.body.estoque ?? req.body.quantidadeLote ?? 0);
 
         if (!nome) {
             return res.status(400).json({ error: 'O campo nome é obrigatório.' });
         }
-        if (Number.isNaN(preco) || preco < 0) {
+        if (Number.isNaN(precoInput) || precoInput < 0) {
             return res.status(400).json({ error: 'O campo preco deve ser um número válido (double).' });
+        }
+        if (precoCustoInput !== null && (Number.isNaN(precoCustoInput) || precoCustoInput < 0)) {
+            return res.status(400).json({ error: 'O campo preço de custo deve ser um número válido (>= 0).' });
         }
         if (Number.isNaN(estoque) || estoque < 0) {
             return res.status(400).json({ error: 'O campo estoque / quantidade do lote deve ser um número válido.' });
         }
 
-        const limiarMinimo = await obterLimiarEstoqueTenant(req.tenantId);
+        const { configEstoque, configCustosMargem } = await obterConfigsTenant(req.tenantId);
         const produtosRef = getProdutosCollection(req.tenantId);
 
         if (tipo_estoque === 'GERAL') {
@@ -457,7 +712,6 @@ router.post('/', verificarRole(['adm', 'repositor']), async (req, res) => {
                 ? lotesBody
                 : [{ numeroLote, validade, quantidade: Number(estoque.toFixed(4)) }];
 
-            // Verifica se já existe um insumo com o mesmo nome no Estoque Geral deste tenant para somar o lote
             const snapExistentes = await produtosRef.get();
             let docInsumoExistente = null;
             snapExistentes.forEach(doc => {
@@ -469,6 +723,10 @@ router.post('/', verificarRole(['adm', 'repositor']), async (req, res) => {
                     docInsumoExistente = { id: doc.id, ref: produtosRef.doc(doc.id), data: d };
                 }
             });
+
+            const precoCustoNormalizado = (precoCustoInput !== null && precoCustoInput > 0)
+                ? Number(precoCustoInput.toFixed(4))
+                : null;
 
             if (docInsumoExistente) {
                 const normalizado = normalizarLotesInsumo(docInsumoExistente.data);
@@ -491,23 +749,30 @@ router.post('/', verificarRole(['adm', 'repositor']), async (req, res) => {
 
                 const lotesOrdenados = ordenarLotesFEFO(lotesCombinados);
                 const estoqueTotal = somarEstoqueLotes(lotesOrdenados);
+                const custoFinal = precoCustoNormalizado !== null
+                    ? precoCustoNormalizado
+                    : obterPrecoCustoInsumo(docInsumoExistente.data);
 
                 const insumoAtualizado = {
                     ...docInsumoExistente.data,
                     ativo: Boolean(ativo),
                     nome: docInsumoExistente.data.nome || String(nome),
                     categoria: String(categoria || docInsumoExistente.data.categoria || 'Geral'),
-                    preco: Number(parseFloat(preco || docInsumoExistente.data.preco || 0)),
+                    preco: custoFinal !== null ? custoFinal : Number(parseFloat(docInsumoExistente.data.preco || 0)),
+                    preco_custo: custoFinal,
                     unidade: String(unidade || docInsumoExistente.data.unidade || 'un'),
                     tipo_estoque: 'GERAL',
+                    rotatividade: rotatividade !== null ? rotatividade : normalizarRotatividade(docInsumoExistente.data.rotatividade),
+                    estoque_minimo: estoque_minimo !== null ? estoque_minimo : normalizarEstoqueMinimoIndividual(docInsumoExistente.data.estoque_minimo),
                     estoque: estoqueTotal,
+                    estoqueReservado: 0,
                     lotes: lotesOrdenados,
                     receita: []
                 };
 
                 await docInsumoExistente.ref.set(insumoAtualizado);
                 return res.status(201).json(
-                    anexarAlertaReestoque({ id: docInsumoExistente.id, ...insumoAtualizado }, limiarMinimo)
+                    anexarAlertaReestoque({ id: docInsumoExistente.id, ...insumoAtualizado }, configEstoque, configCustosMargem)
                 );
             }
 
@@ -518,33 +783,56 @@ router.post('/', verificarRole(['adm', 'repositor']), async (req, res) => {
                 ativo: Boolean(ativo),
                 nome: String(nome),
                 categoria: String(categoria),
-                preco: Number(parseFloat(preco)),
+                preco: precoCustoNormalizado !== null ? precoCustoNormalizado : 0,
+                preco_custo: precoCustoNormalizado,
                 estoque: estoqueTotal,
+                estoqueReservado: 0,
                 unidade: String(unidade),
                 tipo_estoque: 'GERAL',
+                rotatividade,
+                estoque_minimo,
                 lotes: lotesIniciais,
                 receita: []
             };
 
             const docRef = await produtosRef.add(novoInsumo);
-            return res.status(201).json(anexarAlertaReestoque({ id: docRef.id, ...novoInsumo }, limiarMinimo));
+            return res.status(201).json(anexarAlertaReestoque({ id: docRef.id, ...novoInsumo }, configEstoque, configCustosMargem));
         }
 
         const receita = sanitizarReceita(req.body.receita, tipo_estoque);
+        const mapaInsumos = receita.length > 0 ? await carregarMapaInsumosGerais(produtosRef) : null;
+        const margemInformada = req.body.margem_lucro_percent !== undefined && req.body.margem_lucro_percent !== null && req.body.margem_lucro_percent !== ''
+            ? Number(parseFloat(req.body.margem_lucro_percent).toFixed(2))
+            : null;
 
-        const novoProduto = {
+        const baseProdutoDia = {
             ativo: Boolean(ativo),
             nome: String(nome),
             categoria: String(categoria),
-            preco: Number(parseFloat(preco)),
+            preco: Number(parseFloat(precoInput)),
             estoque: Number(parseFloat(estoque)),
+            estoqueReservado: 0,
             unidade: String(unidade),
-            tipo_estoque: String(tipo_estoque),
-            receita
+            tipo_estoque: 'DIA',
+            rotatividade,
+            estoque_minimo,
+            receita,
+            margem_lucro_percent: !Number.isNaN(margemInformada) ? margemInformada : null
+        };
+
+        const custosCalculados = calcularCustosEMargemDia(baseProdutoDia, mapaInsumos, configCustosMargem);
+        const novoProduto = {
+            ...baseProdutoDia,
+            custo_producao_unitario: custosCalculados.custo_producao_unitario ?? 0,
+            lucro_unitario: custosCalculados.lucro_unitario ?? 0,
+            margem_lucro_percent: custosCalculados.margem_lucro_percent ?? baseProdutoDia.margem_lucro_percent,
+            preco_sugerido: custosCalculados.preco_sugerido ?? 0
         };
 
         const docRef = await produtosRef.add(novoProduto);
-        return res.status(201).json(anexarAlertaReestoque({ id: docRef.id, ...novoProduto }, limiarMinimo));
+        return res.status(201).json(
+            anexarAlertaReestoque({ id: docRef.id, ...novoProduto }, configEstoque, configCustosMargem, mapaInsumos)
+        );
     } catch (error) {
         console.error('[POST /api/produtos] Erro:', error);
         return res.status(500).json({ error: 'Erro ao cadastrar produto.' });
@@ -557,7 +845,8 @@ router.post('/', verificarRole(['adm', 'repositor']), async (req, res) => {
  */
 router.put('/:id', verificarRole(['adm', 'repositor']), async (req, res) => {
     try {
-        const docRef = getProdutosCollection(req.tenantId).doc(req.params.id);
+        const produtosRef = getProdutosCollection(req.tenantId);
+        const docRef = produtosRef.doc(req.params.id);
         const docSnap = await docRef.get();
 
         if (!docSnap.exists) {
@@ -565,6 +854,7 @@ router.put('/:id', verificarRole(['adm', 'repositor']), async (req, res) => {
         }
 
         const atual = normalizarLotesInsumo(docSnap.data());
+        const { configEstoque, configCustosMargem } = await obterConfigsTenant(req.tenantId);
 
         const nome = req.body.nome !== undefined ? String(req.body.nome).trim() : atual.nome;
         const categoria = req.body.categoria !== undefined ? String(req.body.categoria).trim() : atual.categoria;
@@ -575,7 +865,16 @@ router.put('/:id', verificarRole(['adm', 'repositor']), async (req, res) => {
         const tipo_estoque = ['GERAL', 'ESTOQUE_GERAL', 'MATERIA_PRIMA'].includes(tipoRaw) ? 'GERAL' : 'DIA';
         const ativo = req.body.ativo !== undefined ? Boolean(req.body.ativo) : Boolean(atual.ativo);
 
-        const preco = req.body.preco !== undefined ? parseFloat(req.body.preco) : parseFloat(atual.preco ?? 0);
+        const rotatividade = req.body.rotatividade !== undefined
+            ? normalizarRotatividade(req.body.rotatividade)
+            : normalizarRotatividade(atual.rotatividade);
+        const estoque_minimo = req.body.estoque_minimo !== undefined
+            ? normalizarEstoqueMinimoIndividual(req.body.estoque_minimo)
+            : normalizarEstoqueMinimoIndividual(atual.estoque_minimo);
+
+        const preco = req.body.preco !== undefined && req.body.preco !== ''
+            ? parseFloat(req.body.preco)
+            : parseFloat(atual.preco ?? 0);
         const estoqueInput = req.body.estoque !== undefined ? parseFloat(req.body.estoque) : parseFloat(atual.estoque ?? 0);
 
         if (!nome) {
@@ -623,7 +922,6 @@ router.put('/:id', verificarRole(['adm', 'repositor']), async (req, res) => {
                         ? [{ numeroLote, validade, quantidade: Number(estoqueInput.toFixed(4)) }]
                         : [];
                 } else {
-                    // Atualiza o 1º lote FEFO ou adiciona novo lote mantendo ordenação FEFO
                     lotesFinais[0] = {
                         numeroLote,
                         validade,
@@ -635,41 +933,83 @@ router.put('/:id', verificarRole(['adm', 'repositor']), async (req, res) => {
 
             const estoqueCalculado = somarEstoqueLotes(lotesFinais);
 
+            let precoCustoFinal;
+            if (req.body.preco_custo !== undefined) {
+                if (req.body.preco_custo === '' || req.body.preco_custo === null) {
+                    precoCustoFinal = null;
+                } else {
+                    const pc = parseFloat(req.body.preco_custo);
+                    if (Number.isNaN(pc) || pc < 0) {
+                        return res.status(400).json({ error: 'O campo preço de custo deve ser um número válido (>= 0).' });
+                    }
+                    precoCustoFinal = pc > 0 ? Number(pc.toFixed(4)) : null;
+                }
+            } else if (req.body.preco !== undefined) {
+                precoCustoFinal = preco > 0 ? Number(preco.toFixed(4)) : null;
+            } else {
+                precoCustoFinal = obterPrecoCustoInsumo(atual);
+            }
+
             const insumoAtualizado = {
                 ativo: Boolean(ativo),
                 nome: String(nome),
                 categoria: String(categoria),
-                preco: Number(parseFloat(preco)),
+                preco: precoCustoFinal !== null ? precoCustoFinal : 0,
+                preco_custo: precoCustoFinal,
                 estoque: estoqueCalculado,
+                estoqueReservado: 0,
                 unidade: String(unidade),
                 tipo_estoque: 'GERAL',
+                rotatividade,
+                estoque_minimo,
                 lotes: lotesFinais,
                 receita: []
             };
 
             await docRef.set(insumoAtualizado);
-            const limiarMinimo = await obterLimiarEstoqueTenant(req.tenantId);
-            return res.json(anexarAlertaReestoque({ id: docRef.id, ...insumoAtualizado }, limiarMinimo));
+            return res.json(anexarAlertaReestoque({ id: docRef.id, ...insumoAtualizado }, configEstoque, configCustosMargem));
         }
 
         const receita = req.body.receita !== undefined
             ? sanitizarReceita(req.body.receita, tipo_estoque)
             : sanitizarReceita(atual.receita, tipo_estoque);
+        const mapaInsumos = receita.length > 0 ? await carregarMapaInsumosGerais(produtosRef) : null;
+        const estoqueReservadoPreservado = Math.max(0, Number(parseFloat(atual.estoqueReservado ?? 0)));
 
-        const produtoAtualizado = {
+        const margemInformada = req.body.margem_lucro_percent !== undefined
+            ? (req.body.margem_lucro_percent === null || req.body.margem_lucro_percent === ''
+                ? null
+                : Number(parseFloat(req.body.margem_lucro_percent).toFixed(2)))
+            : (atual.margem_lucro_percent ?? null);
+
+        const baseProdutoAtualizado = {
             ativo: Boolean(ativo),
             nome: String(nome),
             categoria: String(categoria),
             preco: Number(parseFloat(preco)),
             estoque: Number(parseFloat(estoqueInput)),
+            estoqueReservado: estoqueReservadoPreservado,
             unidade: String(unidade),
-            tipo_estoque: String(tipo_estoque),
-            receita
+            tipo_estoque: 'DIA',
+            rotatividade,
+            estoque_minimo,
+            receita,
+            margem_lucro_percent: !Number.isNaN(margemInformada) ? margemInformada : null
+        };
+
+        const custosCalculados = calcularCustosEMargemDia(baseProdutoAtualizado, mapaInsumos, configCustosMargem);
+        const produtoAtualizado = {
+            ...baseProdutoAtualizado,
+            custo_producao_unitario: custosCalculados.custo_producao_unitario ?? 0,
+            lucro_unitario: custosCalculados.lucro_unitario ?? 0,
+            margem_lucro_percent: custosCalculados.margem_lucro_percent ?? baseProdutoAtualizado.margem_lucro_percent,
+            preco_sugerido: custosCalculados.preco_sugerido ?? 0
         };
 
         await docRef.set(produtoAtualizado);
-        const limiarMinimo = await obterLimiarEstoqueTenant(req.tenantId);
-        return res.json(anexarAlertaReestoque({ id: docRef.id, ...produtoAtualizado }, limiarMinimo));
+        return res.json(
+            anexarAlertaReestoque({ id: docRef.id, ...produtoAtualizado }, configEstoque, configCustosMargem, mapaInsumos)
+        );
     } catch (error) {
         console.error('[PUT /api/produtos/:id] Erro:', error);
         return res.status(500).json({ error: 'Erro ao atualizar produto.' });
